@@ -1,0 +1,18 @@
+{
+  "name": "azure-lens",
+  "displayName": "苍蓝星瞳——多账号 Gemini 网页副脑",
+  "version": "0.1.0",
+  "description": "苍蓝星瞳——多账号 Gemini 网页副脑（Azure Lens · Beta 测试版）：零第三方依赖，1:1 原生侧栏 Gemini 对话体验（双态窄轨侧栏、+ 级联工具、宽窄屏文件/引用预览、免跳转内部弹窗、右下角挂件避让），双标签页物理隔离、多账号独立 Profile 自动检测与 2x 高清头像缓存，并支持 Antigravity MCP 静默上传文件与 Deep Research 深度调研。",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "A16Nights",
+    "url": "https://github.com/A16Nights"
+  },
+  "homepage": "https://github.com/A16Nights/antigravity-azure-lens",
+  "repository": "https://github.com/A16Nights/antigravity-azure-lens",
+  "suggestedPrompts": [
+    "打开苍蓝星瞳面板，帮我添加并登录一个 Gemini 账号槽位",
+    "让苍蓝星瞳帮我深度调研一下最新资料并总结要点",
+    "把当前项目的几个核心文件传给苍蓝星瞳，让 Gemini 帮我们审阅并给出架构建议"
+  ]
+}

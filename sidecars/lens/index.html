@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>苍蓝星瞳 · Azure Lens</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/gemini-theme.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-title">苍蓝星瞳</span>
+        <span id="summaryPill" class="pill-count">1 槽位</span>
+        <span id="isolationPill" class="native-pill on" title="侧栏原生对话与 Antigravity MCP 后台干活使用同一浏览器内的两个独立标签页，互不干扰">● 双标签隔离</span>
+      </div>
+      <div class="top-actions">
+        <button id="btnRefresh" class="btn btn-sm btn-icon" title="刷新槽位与状态">↻</button>
+        <button id="btnStopAll" class="btn btn-sm" title="关闭全部托管浏览器释放内存">休眠全部</button>
+        <button id="btnThemeToggle" class="btn btn-sm btn-icon" title="切换明暗主题">🌙</button>
+        <button id="agy-upd-btn" type="button" class="btn btn-sm ver-pill" title="苍蓝星瞳 v0.1.0 (Beta 测试版)">v0.1.0</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="chat">Gemini 对话</button>
+      <button class="tab" data-tab="accounts">账号槽位</button>
+      <button class="tab" data-tab="bench">副脑派单</button>
+      <button class="tab" data-tab="history">派单历史</button>
+      <button class="tab" data-tab="settings">引擎设置</button>
+    </nav>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- 1. 1:1 原生 Gemini 网页端体验工作台 -->
+    <section id="tab-chat" class="panel chat-panel">
+      <div id="chatWorkspace" class="gm-workspace">
+        <div id="sideBackdrop" class="gm-side-backdrop hidden"></div>
+
+        <!-- 左侧原版双态边栏（收起：56px 极简图标窄轨；展开：260px 完整导航与历史栏） -->
+        <aside id="gemSidebar" class="gm-sidebar">
+          <!-- 收起态窄轨（1:1 复刻图 2） -->
+          <div id="gemMiniRail" class="gm-mini-rail">
+            <div class="gm-rail-top">
+              <button type="button" id="btnRailExpand" class="gm-rail-logo-btn" title="展开边栏" data-gm-ico="sparkle"></button>
+              <button type="button" id="btnRailNewChat" class="gm-rail-btn" title="发起新对话" data-gm-ico="newChat"></button>
+              <button type="button" id="btnRailSearch" class="gm-rail-btn" title="搜索对话内容" data-gm-ico="search"></button>
+              <button type="button" class="gm-rail-btn" title="库" data-open-panel="library" data-gm-ico="library"></button>
+              <button type="button" class="gm-rail-btn" title="已安排" data-open-panel="scheduled" data-gm-ico="schedule"></button>
+              <button type="button" class="gm-rail-btn" title="学生" data-open-panel="students" data-gm-ico="school"></button>
+            </div>
+            <div class="gm-rail-bottom">
+              <button type="button" id="btnRailSettings" class="gm-rail-btn" title="设置" data-gm-ico="settings"></button>
+              <button type="button" id="btnRailAccount" class="gm-rail-avatar-btn" title="切换 Google 账号槽位">
+                <span id="railAccountAvatar" class="gm-side-avatar"><span class="gm-avatar-fallback">G</span></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 展开态完整侧栏（1:1 复刻图 1） -->
+          <div id="gemFullSide" class="gm-full-side">
+            <div class="gm-side-top">
+              <div class="gm-brand-static">
+                <span data-gm-ico="sparkle"></span>
+                <span>Gemini</span>
+              </div>
+              <div class="gm-side-top-acts">
+                <button type="button" id="btnSideSearch" class="gm-icon-btn" title="搜索对话内容" data-gm-ico="search"></button>
+                <button type="button" id="btnSideCollapse" class="gm-icon-btn" title="关闭边栏" data-gm-ico="dockLeft"></button>
+              </div>
+            </div>
+
+            <div id="sideSearchWrap" class="gm-side-search hidden">
+              <input id="sideSearchInput" type="search" placeholder="搜索对话内容（回车云端搜）..." />
+            </div>
+
+            <div class="gm-side-scroll">
+              <button type="button" id="btnSideNewChat" class="gm-nav-row">
+                <span data-gm-ico="newChat"></span><span class="gm-nav-txt">发起新对话</span>
+              </button>
+              <button type="button" class="gm-nav-row" data-open-panel="library">
+                <span data-gm-ico="library"></span><span class="gm-nav-txt">库</span>
+              </button>
+              <button type="button" class="gm-nav-row" data-open-panel="scheduled">
+                <span data-gm-ico="schedule"></span><span class="gm-nav-txt">已安排</span>
+              </button>
+              <button type="button" class="gm-nav-row" data-open-panel="students">
+                <span data-gm-ico="school"></span><span class="gm-nav-txt">学生</span>
+              </button>
+              <div class="gm-more-side-wrap" id="sideMoreWrap">
+                <button type="button" id="btnSideMoreNav" class="gm-nav-row">
+                  <span data-gm-ico="moreHoriz"></span><span class="gm-nav-txt">更多</span>
+                </button>
+                <!-- 1:1 复刻图 6：「更多」右侧浮出双项卡片（自定义 / 视频） -->
+                <div id="sideMorePopover" class="gm-more-side-pop hidden">
+                  <button type="button" class="gm-menu-item" data-open-panel="customize">
+                    <span class="gm-menu-item-l"><span data-gm-ico="customizeHex"></span><span>自定义</span></span>
+                  </button>
+                  <button type="button" class="gm-menu-item" data-open-panel="video">
+                    <span class="gm-menu-item-l"><span data-gm-ico="makeVideo"></span><span>视频</span></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="gm-side-sec-head">
+                <button type="button" id="btnNbToggle" class="gm-sec-toggle">笔记本</button>
+              </div>
+              <div id="sideNotebooksList"></div>
+
+              <div class="gm-side-sec-head">
+                <button type="button" id="btnAllToggle" class="gm-sec-toggle">全部</button>
+                <button type="button" id="btnSideFilter" class="gm-icon-btn sm" title="过滤" data-gm-ico="filter"></button>
+                <div id="sideFilterMenu" class="gm-pop-menu down-right hidden">
+                  <button type="button" class="gm-pop-item active" data-filter="all"><span>全部</span></button>
+                  <button type="button" class="gm-pop-item" data-filter="ready"><span>准备就绪</span></button>
+                  <button type="button" class="gm-pop-item" data-filter="needs-attention"><span>需要注意</span></button>
+                  <button type="button" class="gm-pop-item" data-filter="in-progress"><span>进行中</span></button>
+                </div>
+              </div>
+              <div id="sideConvList"></div>
+            </div>
+
+            <div class="gm-side-footer">
+              <button type="button" id="btnSideAccount" class="gm-side-acc-btn" title="切换 Google 账号槽位">
+                <span id="sideAccountAvatar" class="gm-side-avatar"><span class="gm-avatar-fallback">G</span></span>
+                <span class="gm-side-acc-meta">
+                  <span id="sideAccountName" class="gm-side-acc-name">默认槽位</span>
+                  <span id="sideAccountTier" class="gm-side-acc-tier hidden"></span>
+                </span>
+              </button>
+              <button type="button" id="btnSideSettings" class="gm-icon-btn" title="设置" data-gm-ico="settings"></button>
+            </div>
+          </div>
+
+          <!-- 1:1 复刻图 7：官方三分组完整设置菜单（账号 / 偏好设置 / 数据和隐私设置） -->
+          <div id="sideSettingsMenu" class="gm-pop-menu gm-settings-pop hidden">
+            <div class="gm-set-sec">账号</div>
+            <button type="button" class="gm-pop-item" data-open-panel="usage"><span data-gm-ico="usage"></span><span>用量限额</span></button>
+            <button type="button" class="gm-pop-item" data-open-ext="https://one.google.com/settings?utm_source=gemini"><span data-gm-ico="subOne"></span><span>管理订阅</span></button>
+            <button type="button" class="gm-pop-item" data-open-ext="https://one.google.com/ai?utm_source=gemini"><span data-gm-ico="ultraSpark"></span><span>升级到 Google AI Ultra</span></button>
+
+            <div class="gm-set-sec">偏好设置</div>
+            <button type="button" class="gm-pop-item" data-open-panel="personalization"><span data-gm-ico="personSpark"></span><span>个性化智能服务</span></button>
+            <button type="button" class="gm-pop-item" data-open-panel="gems"><span data-gm-ico="gem"></span><span>Gem</span></button>
+            <button type="button" class="gm-pop-item gm-pop-between" id="btnSetSubTheme" data-set-sub-trigger="sideSetSubTheme">
+              <span class="gm-menu-item-l"><span data-gm-ico="themeHalf"></span><span>主题</span></span>
+              <span class="gm-menu-item-arrow" data-gm-ico="chevronRight"></span>
+            </button>
+            <button type="button" class="gm-pop-item" data-open-panel="scheduled"><span data-gm-ico="taskSpark"></span><span>任务设置</span></button>
+            <button type="button" class="gm-pop-item" data-sact="settings"><span data-gm-ico="globe"></span><span>浏览器</span></button>
+            <button type="button" class="gm-pop-item" data-open-panel="library"><span data-gm-ico="watermark"></span><span>媒体水印</span></button>
+
+            <div class="gm-set-sec">数据和隐私设置</div>
+            <button type="button" class="gm-pop-item" data-open-panel="import"><span data-gm-ico="uploadBox"></span><span>将记忆导入 Gemini</span></button>
+            <button type="button" class="gm-pop-item" data-open-panel="sharing"><span data-gm-ico="linkChain"></span><span>你的公开链接</span></button>
+            <button type="button" class="gm-pop-item" data-open-ext="https://gemini.google.com/app"><span data-gm-ico="feedback"></span><span>发送反馈</span></button>
+            <button type="button" class="gm-pop-item gm-pop-between" id="btnSetSubHelp" data-set-sub-trigger="sideSetSubHelp">
+              <span class="gm-menu-item-l"><span data-gm-ico="helpCircle"></span><span>帮助</span></span>
+              <span class="gm-menu-item-arrow" data-gm-ico="chevronRight"></span>
+            </button>
+            <button type="button" class="gm-pop-item" data-sact="settings"><span data-gm-ico="pinLoc"></span><span>位置与代理</span></button>
+            <button type="button" class="gm-pop-item" data-open-ext="https://myactivity.google.com/product/gemini"><span data-gm-ico="activityClock"></span><span>活动记录</span></button>
+          </div>
+          <!-- 独立固定层子菜单（彻底脱离 overflow-y: auto 裁切，悬浮与点击均可展开） -->
+          <div id="sideSetSubTheme" class="gm-pop-menu gm-set-submenu-fixed hidden">
+            <button type="button" class="gm-pop-item" data-sact="theme-dark"><span data-gm-ico="dark"></span><span>深色模式</span></button>
+            <button type="button" class="gm-pop-item" data-sact="theme-light"><span data-gm-ico="light"></span><span>浅色模式</span></button>
+            <button type="button" class="gm-pop-item" data-sact="theme-studio"><span data-gm-ico="sparkleSm"></span><span>苍蓝主题中心</span></button>
+          </div>
+          <div id="sideSetSubHelp" class="gm-pop-menu gm-set-submenu-fixed hidden">
+            <button type="button" class="gm-pop-item" data-sact="onboarding"><span data-gm-ico="learn"></span><span>打开新手引导</span></button>
+            <button type="button" class="gm-pop-item" data-open-ext="https://support.google.com/gemini"><span data-gm-ico="openNew"></span><span>Gemini 帮助中心</span></button>
+          </div>
+        </aside>
+
+        <div id="sideConvPopover" class="gm-pop-menu fixed hidden"></div>
+
+        <!-- 中间主对话区 -->
+        <div class="gm-main-col">
+          <div class="gm-main-topbar">
+            <div class="gm-main-top-left">
+              <select id="chatAccount" class="gm-acc-pill-select" title="切换当前 Google 账号槽位"></select>
+              <span id="chatStatusPill" class="native-pill">○ 待机</span>
+            </div>
+            <div class="gm-main-top-right">
+              <button type="button" id="btnChatTempChat" class="gm-icon-btn" title="开启临时对话（不保存到历史记录与记忆）" data-gm-ico="tempChat"></button>
+              <button type="button" id="btnChatSync" class="gm-icon-btn" title="同步最新对话状态" data-gm-ico="redo"></button>
+              <button type="button" id="btnChatAvoidWidget" class="gm-top-chip" title="开启后将底部对话框右侧向左避让一段距离，防止被右下角猫娘挂件遮挡">避让挂件: 关</button>
+              <button type="button" id="btnChatAppMode" class="gm-top-chip active" title="开启后「原网页」以无地址栏无书签栏的纯净 --app 独立窗口打开">纯净窗: 开</button>
+              <button type="button" id="btnChatPopout" class="gm-top-chip" title="打开独立浏览器原网页窗口"><span data-gm-ico="windowApp"></span><span>原网页</span></button>
+            </div>
+          </div>
+
+          <div id="chatAuthBanner" class="chat-auth-banner hidden">
+            <span id="chatAuthText">当前槽位需要登录 Google 账号或完成安全验证，请点右侧按钮在可见窗口中手动完成。</span>
+            <button id="btnChatOpenLogin" class="btn btn-sm primary">打开登录窗口</button>
+          </div>
+
+          <div id="chatMessages" class="gm-messages"></div>
+
+          <button type="button" id="btnBackBottom" class="gm-back-bottom hidden" title="滚动至底部" data-gm-ico="arrowDown"></button>
+
+          <!-- 底部原版大圆角悬浮输入坞（图 1 & 图 2） -->
+          <div class="gm-composer-wrap">
+            <div id="chatComposerBox" class="gm-composer">
+              <div id="chatAttachments" class="chat-attachments hidden"></div>
+              <textarea id="chatInput" rows="1" placeholder="问问 Gemini"></textarea>
+              <div class="gm-composer-bar">
+                <div class="gm-composer-left">
+                  <div class="gm-plus-wrap">
+                    <button type="button" id="btnChatPlus" class="gm-plus-btn" title="上传和工具" data-gm-ico="add"></button>
+                    <!-- 1:1 复刻图 1：单列圆角卡片 + 右侧级联二级菜单 + 原生蓝紫开关 -->
+                    <div id="chatPlusMenu" class="gm-plus-menu hidden">
+                      <button type="button" class="gm-menu-item" data-plus-act="upload">
+                        <span class="gm-menu-item-l"><span data-gm-ico="attach"></span><span>上传文件</span></span>
+                      </button>
+                      <button type="button" class="gm-menu-item" data-plus-act="source" data-source="从云端硬盘添加">
+                        <span class="gm-menu-item-l"><span data-gm-ico="drive"></span><span>从云端硬盘添加</span></span>
+                      </button>
+                      <div class="gm-sub-wrap" id="subUploadWrap">
+                        <button type="button" class="gm-menu-item" data-sub-toggle="subUploadWrap">
+                          <span class="gm-menu-item-l"><span data-gm-ico="moreHoriz"></span><span>更多上传选项</span></span>
+                          <span class="gm-menu-item-arrow" data-gm-ico="chevronRight"></span>
+                        </button>
+                        <div class="gm-submenu">
+                          <button type="button" class="gm-menu-item" data-plus-act="source" data-source="导入代码">
+                            <span class="gm-menu-item-l"><span data-gm-ico="code"></span><span>导入代码</span></span>
+                          </button>
+                          <button type="button" class="gm-menu-item" data-plus-act="source" data-source="Google 相册">
+                            <span class="gm-menu-item-l"><span data-gm-ico="photo"></span><span>Google 相册</span></span>
+                          </button>
+                          <button type="button" class="gm-menu-item" data-plus-act="source" data-source="笔记本">
+                            <span class="gm-menu-item-l"><span data-gm-ico="notebook"></span><span>笔记本</span></span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div class="gm-pop-sep"></div>
+
+                      <button type="button" class="gm-menu-item" data-plus-tool="在 Google 上搜索">
+                        <span class="gm-menu-item-l"><span data-gm-ico="search"></span><span>在 Google 上搜索</span></span>
+                      </button>
+                      <button type="button" class="gm-menu-item" data-plus-tool="制作图片">
+                        <span class="gm-menu-item-l"><span data-gm-ico="makeImage"></span><span>制作图片</span></span>
+                      </button>
+                      <button type="button" class="gm-menu-item" data-plus-tool="制作视频">
+                        <span class="gm-menu-item-l"><span data-gm-ico="makeVideo"></span><span>制作视频</span></span>
+                      </button>
+                      <button type="button" class="gm-menu-item" data-plus-tool="制作音乐">
+                        <span class="gm-menu-item-l"><span data-gm-ico="makeMusic"></span><span>制作音乐</span></span>
+                      </button>
+                      <button type="button" class="gm-menu-item" data-plus-tool="Canvas">
+                        <span class="gm-menu-item-l"><span data-gm-ico="canvas"></span><span>Canvas</span></span>
+                      </button>
+
+                      <div class="gm-sub-wrap" id="subToolsWrap">
+                        <button type="button" class="gm-menu-item" data-sub-toggle="subToolsWrap">
+                          <span class="gm-menu-item-l"><span data-gm-ico="moreHoriz"></span><span>更多工具</span></span>
+                          <span class="gm-menu-item-arrow" data-gm-ico="chevronRight"></span>
+                        </button>
+                        <div class="gm-submenu">
+                          <button type="button" class="gm-menu-item" data-plus-tool="Deep Research">
+                            <span class="gm-menu-item-l"><span data-gm-ico="deepResearch"></span><span>Deep Research</span></span>
+                          </button>
+                          <button type="button" class="gm-menu-item" data-plus-tool="学习辅导">
+                            <span class="gm-menu-item-l"><span data-gm-ico="learn"></span><span>学习辅导</span></span>
+                          </button>
+                          <button type="button" class="gm-menu-item" id="btnPersonalizationToggle">
+                            <span class="gm-menu-item-l">
+                              <span data-gm-ico="personSpark"></span>
+                              <span class="gm-menu-item-sub"><span>个性化智能服务</span><small>Labs</small></span>
+                            </span>
+                            <span id="personalizationSwitch" class="gm-m3-switch" role="switch" aria-checked="false"></span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button type="button" id="btnChatScreen" class="gm-screen-pill" title="共享屏幕（截取当前屏幕加入附件）">
+                    <span data-gm-ico="screenShare"></span>
+                    <span class="gm-screen-txt">共享屏幕</span>
+                  </button>
+
+                  <button type="button" id="activeToolBadge" class="gm-active-tool hidden" title="点击取消当前工具模式"></button>
+                </div>
+
+                <div class="gm-composer-right">
+                  <div class="gm-model-wrap">
+                    <button type="button" id="btnChatModel" class="gm-model-btn" title="打开模式选择器">
+                      <span id="chatModelLabel">默认模型</span>
+                      <span data-gm-ico="chevronDown"></span>
+                    </button>
+                    <div id="chatModelMenu" class="gm-model-menu hidden"></div>
+                  </div>
+                  <button type="button" id="btnChatVoice" class="gm-icon-btn gm-voice-btn" title="语音输入 (Ctrl+Shift+D)" data-gm-ico="mic"></button>
+                  <button type="button" id="btnChatSend" class="gm-send-btn" title="发送消息 (Enter)" data-gm-ico="send"></button>
+                </div>
+              </div>
+            </div>
+            <!-- 官方 1:1 位置：仅在新对话时在输入框正下方居中展示「对话 / 任务」切换胶囊 -->
+            <div id="chatModeSwitch" class="gm-mode-dock" role="tablist" aria-label="新对话模式切换">
+              <div class="gm-mode-seg">
+                <button type="button" class="gm-mode-seg-btn active" data-chat-mode="chat" aria-pressed="true">对话</button>
+                <button type="button" class="gm-mode-seg-btn" data-chat-mode="task" aria-pressed="false">任务</button>
+              </div>
+            </div>
+            <p class="gm-disclaimer">Gemini 是一款 AI 工具，其回答未必正确无误。</p>
+          </div>
+        </div>
+
+        <!-- 右侧/全屏 文件与引用预览面板（宽屏图 2 右栏分屏 / 窄屏图 3 全屏覆层） -->
+        <aside id="gemPreviewPane" class="gm-preview-pane hidden">
+          <div class="gm-preview-head">
+            <div class="gm-preview-head-l">
+              <button type="button" id="btnPreviewClose" class="gm-icon-btn" title="关闭预览" data-gm-ico="close"></button>
+              <span id="previewFileIcon"></span>
+              <span id="previewFileName" class="gm-preview-name">文件预览</span>
+            </div>
+            <div class="gm-preview-more-wrap">
+              <button type="button" id="btnPreviewMore" class="gm-icon-btn" title="更多选项" data-gm-ico="moreVert"></button>
+              <div id="previewMoreMenu" class="gm-pop-menu down-right hidden">
+                <button type="button" class="gm-pop-item" data-pact="download"><span data-gm-ico="download"></span><span>下载原文件</span></button>
+                <button type="button" class="gm-pop-item" data-pact="copy"><span data-gm-ico="copy"></span><span>复制预览内容</span></button>
+                <button type="button" class="gm-pop-item" data-pact="open_web"><span data-gm-ico="openNew"></span><span>在原网页中打开</span></button>
+              </div>
+            </div>
+          </div>
+          <div id="previewBody" class="gm-preview-body"></div>
+          <div id="previewNotice" class="gm-preview-notice hidden">无法预览</div>
+        </aside>
+        <!-- 统一内部原生模态弹窗（0 外部浏览器打扰） -->
+        <div id="gemModalBackdrop" class="gm-modal-backdrop hidden">
+          <div class="gm-modal-dialog" role="dialog" aria-modal="true">
+            <div class="gm-modal-head">
+              <div class="gm-modal-head-l">
+                <span id="gemModalIcon"></span>
+                <span id="gemModalTitle" class="gm-modal-title">功能面板</span>
+              </div>
+              <div class="gm-modal-head-r">
+                <button type="button" id="btnModalRefresh" class="gm-icon-btn sm" title="刷新同步" data-gm-ico="redo"></button>
+                <button type="button" id="btnModalPopWeb" class="gm-icon-btn sm" title="在原网页中打开" data-gm-ico="openNew"></button>
+                <button type="button" id="btnModalClose" class="gm-icon-btn sm" title="关闭" data-gm-ico="close"></button>
+              </div>
+            </div>
+            <div id="gemModalBody" class="gm-modal-body"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 账号槽位页 -->
+    <section id="tab-accounts" class="panel hidden">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>多账号独立槽位</h3>
+            <p class="muted">每个槽位拥有物理隔离的浏览器 Profile，可登录与 Antigravity 不同的 Google 账号，一键切换互不串号。</p>
+          </div>
+          <button id="btnAddSlotToggle" class="btn primary btn-sm">+ 新增槽位</button>
+        </div>
+
+        <form id="addSlotForm" class="subcard hidden">
+          <div class="form-grid">
+            <div class="form-row">
+              <label>槽位名称（可选）</label>
+              <input id="newLabel" type="text" placeholder="留空自动读取登录后的 Google 账号名" />
+            </div>
+            <div class="form-row">
+              <label>备注说明</label>
+              <input id="newNote" type="text" placeholder="例如：适合 Deep Research 与长文档" />
+            </div>
+          </div>
+          <div class="form-row">
+            <label>独立代理（可选）</label>
+            <input id="newProxy" type="text" placeholder="留空继承全局/系统代理，如 http://127.0.0.1:7890" />
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn primary btn-sm">创建槽位</button>
+            <button type="button" id="btnCancelAdd" class="btn btn-sm">取消</button>
+          </div>
+        </form>
+
+        <div id="accountsList" class="slot-list"></div>
+      </div>
+    </section>
+
+    <!-- 3. 副脑派单试跑台 -->
+    <section id="tab-bench" class="panel hidden">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>副脑派单试跑台</h3>
+            <p class="muted">模拟 Antigravity 主脑调用 <code>lens_ask</code>：在独立后台标签页静默上传本地文件、联网调研并回收 Markdown 结论，不打断侧栏对话。</p>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-row">
+            <label>使用账号槽位</label>
+            <select id="benchAccount" class="ctrl"></select>
+          </div>
+          <div class="form-row">
+            <label>运行模式</label>
+            <select id="benchMode" class="ctrl">
+              <option value="default">普通联网 / 文件分析</option>
+              <option value="deep_research">Deep Research 深度研究</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>模型关键词（可选）</label>
+            <input id="benchModelHint" type="text" placeholder="如 Pro / Thinking / Flash / Neon，留空沿用默认" />
+          </div>
+          <div class="form-row">
+            <label>续聊链接（可选）</label>
+            <input id="benchChatUrl" type="text" placeholder="填上次返回的 https://gemini.google.com/app/..." />
+          </div>
+        </div>
+        <div class="form-row">
+          <label>本机附件路径（可选，每行一个绝对路径）</label>
+          <textarea id="benchFiles" rows="2" placeholder="D:\project\README.md"></textarea>
+        </div>
+        <div class="form-row">
+          <label>提问或审阅指令</label>
+          <textarea id="benchPrompt" rows="4" placeholder="例如：请联网查一下最新进展并按 3 条要点总结"></textarea>
+        </div>
+        <div class="form-actions">
+          <button id="btnRunBench" class="btn primary">发送并等待结论</button>
+          <span id="benchStatus" class="muted"></span>
+        </div>
+        <div id="benchResultBox" class="result-box hidden">
+          <div class="result-meta" id="benchMeta"></div>
+          <pre id="benchAnswer" class="answer-pre"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 派单历史页 -->
+    <section id="tab-history" class="panel hidden">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>最近派单记录</h3>
+            <p class="muted">保留最近 120 条记录，支持一键在侧栏原生对话中打开继续聊或带入试跑台。</p>
+          </div>
+          <button id="btnClearHistory" class="btn btn-sm">清空历史</button>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </div>
+    </section>
+
+    <!-- 5. 引擎设置页 -->
+    <section id="tab-settings" class="panel hidden">
+      <div class="card">
+        <h3>浏览器与后台运行设置</h3>
+        <div class="form-row">
+          <label>已探测到的浏览器（点击填入）</label>
+          <div id="detectedBrowsers" class="chips"></div>
+        </div>
+        <div class="form-row">
+          <label>自定义浏览器路径（留空自动选用首个已探测浏览器）</label>
+          <input id="cfgBrowserPath" type="text" placeholder="例如 C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" />
+        </div>
+        <div class="form-row">
+          <label>全局默认代理（可选）</label>
+          <input id="cfgDefaultProxy" type="text" placeholder="留空走系统代理，如 http://127.0.0.1:7890" />
+        </div>
+        <div class="form-grid">
+          <div class="form-row">
+            <label>普通任务超时（秒）</label>
+            <input id="cfgTimeout" type="number" min="30" max="900" value="180" />
+          </div>
+          <div class="form-row">
+            <label>Deep Research 超时（秒）</label>
+            <input id="cfgDrTimeout" type="number" min="60" max="1800" value="600" />
+          </div>
+        </div>
+        <div class="check-row">
+          <label><input id="cfgMinimized" type="checkbox" /> 后台自动拉起浏览器时最小化（原生对话模式完全支持最小化静默运行，零黑屏零打扰）</label>
+        </div>
+        <div class="check-row">
+          <label><input id="cfgAutoStop" type="checkbox" /> 切换账号槽位时自动休眠旧槽位浏览器（活跃对话槽位自动受保护不被强关）</label>
+        </div>
+        <div class="check-row">
+          <label><input id="cfgAppMode" type="checkbox" checked /> 「原网页」使用无地址栏/无书签栏的纯净独立窗口（<code>--app</code> 模式，默认开启）</label>
+        </div>
+        <div class="check-row" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <label><input id="cfgAvoidWidget" type="checkbox" /> 底部对话框右侧向左避让（兼容右下角猫娘等桌面挂件，默认关闭）</label>
+          <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted);">
+            避让宽度
+            <input id="cfgAvoidOffset" type="number" min="80" max="420" step="5" value="185" style="width:74px;padding:3px 6px;" /> px
+          </span>
+        </div>
+        <div class="check-row">
+          <label><input id="cfgFailover" type="checkbox" /> 限流/异常自动切号重试：<code>lens_ask</code> 触发限流或异常时自动切换到下一个已就绪备用账号重试（默认关闭）</label>
+        </div>
+        <div class="check-row">
+          <label><input id="cfgParallel" type="checkbox" /> 允许 MCP 多账号并行派发（<code>lens_batch_ask</code> 同时调度多个独立账号槽位并发调研，默认关闭）</label>
+        </div>
+        <div class="form-actions">
+          <button id="btnSaveSettings" class="btn primary btn-sm">保存设置</button>
+          <span id="dataDirLabel" class="muted"></span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/gem-icons.js"></script>
+  <script src="/gem-md.js"></script>
+  <script src="/gem-preview.js"></script>
+  <script src="/gem-modal.js"></script>
+  <script src="/gem-sidebar.js"></script>
+  <script src="/chat-view.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
