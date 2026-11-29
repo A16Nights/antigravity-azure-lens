@@ -17,7 +17,7 @@
 </p>
 
 <p>
-  <strong>Azure Lens — Multi-Account Gemini Sidekick (v0.1.0 Beta) · 1:1 Native Gemini Sidebar · Dual-Tab Isolation · In-App Modals · Multi-Account Auto-Detect · MCP Research</strong>
+  <strong>Azure Lens — Multi-Account Gemini Sidekick (Beta) · 1:1 Native Gemini Sidebar · Dual-Tab Isolation · In-App Modals · Multi-Account Auto-Detect · MCP Research</strong>
 </p>
 
 <p>
@@ -27,7 +27,7 @@
 </div>
 
 > [!WARNING]
-> **Beta Notice (v0.1.0 Beta)**: Azure Lens is currently in **early public beta**. Because it bridges live Gemini web DOM structures across different Google accounts, **many features may not be fully implemented yet or may fail to work as expected**. If you run into bugs, broken buttons, layout issues, or missing capabilities, please open a [GitHub Issue](https://github.com/A16Nights/antigravity-azure-lens/issues) to report them!
+> **Beta Notice**: Azure Lens is currently in **early public beta**. Because it bridges live Gemini web DOM structures across different Google accounts, **many features may not be fully implemented yet or may fail to work as expected**. If you run into bugs, broken buttons, layout issues, or missing capabilities, please open a [GitHub Issue](https://github.com/A16Nights/antigravity-azure-lens/issues) to report them!
 >
 > This plugin strictly respects Google authentication and security checks—**never bypassing login, 2FA, or CAPTCHA challenges**. Whenever sign-in or verification is required, it prompts you to complete it manually in a real visible browser window.
 
