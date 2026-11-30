@@ -298,6 +298,10 @@
   border-color: rgba(79, 70, 229, 0.38) !important;
   color: #3730a3 !important;
 }
+/* 1:1 对齐官方任务模式：隐藏仅在对话模式提供的工具与笔记本上传项 */
+.gm-workspace.gm-task-mode [data-chat-only="1"] {
+  display: none !important;
+}
 .gm-task-badge {
   display: inline-flex;
   align-items: center;

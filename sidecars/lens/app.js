@@ -192,6 +192,42 @@
     `;
   }
 
+  function taskConsentBadge(acc) {
+    const st = acc?.taskConsentStatus || "unknown";
+    if (st === "accepted") {
+      return '<span class="pill ok" title="该账号已完成「任务」模式首次条款确认，后台任务派单畅通">✓ 任务已授权</span>';
+    }
+    if (st === "required") {
+      return '<span class="pill warn" title="检测到 Google 首次任务免责弹窗拦截，请在原网页切到「任务」手动点一次「继续」">⚠ 任务需授权</span>';
+    }
+    return '<span class="pill" title="该账号尚未验证过「任务」模式首次授权；首次发任务前可能需在原网页点一次「继续」，成功运行一次任务后自动转绿">任务待确认</span>';
+  }
+
+  function renderSlotConsentTip(acc) {
+    const st = acc?.taskConsentStatus || "unknown";
+    if (st === "accepted") return "";
+    if (st === "required") {
+      return `
+        <div class="task-consent-tip">
+          <span>⚠ <strong>该账号被 Google「将任务交给 Gemini」首次免责弹窗拦截</strong>：请点右侧打开原网页，切到「任务」随便发一句并亲手点一次「继续」即可永久解锁。</span>
+          <div class="task-consent-tip-acts">
+            <button type="button" class="btn primary btn-sm" data-act="login" data-id="${esc(acc.id)}">🔓 去原网页点「继续」</button>
+            <button type="button" class="btn btn-sm" data-act="mark-consent" data-id="${esc(acc.id)}">✓ 我已点过</button>
+          </div>
+        </div>
+      `;
+    }
+    return `
+      <div class="task-consent-tip is-subtle">
+        <span>💡 <strong>任务模式待确认</strong>：每个账号首次在「任务」模式发消息时需手动点一次「继续」同意 Google 条款（派单成功会自动变绿；如已点过可直接标记）。</span>
+        <div class="task-consent-tip-acts">
+          <button type="button" class="btn btn-sm" data-act="login" data-id="${esc(acc.id)}">打开原网页确认</button>
+          <button type="button" class="btn btn-sm" data-act="mark-consent" data-id="${esc(acc.id)}">✓ 已授权</button>
+        </div>
+      </div>
+    `;
+  }
+
   function renderAccounts() {
     const box = $("accountsList");
     const sel = $("benchAccount");
@@ -226,6 +262,7 @@
               ${a.accountTier ? `<span class="pill">${esc(a.accountTier)}</span>` : ""}
               ${a.isActive ? '<span class="pill active">当前默认</span>' : ""}
               ${statusBadge(a)}
+              ${taskConsentBadge(a)}
             </div>
             <span class="muted">ID: ${esc(a.id)} · CDP:${a.port}</span>
           </div>
@@ -237,6 +274,7 @@
             ${a.note ? `<span>备注: ${esc(a.note)}</span>` : ""}
           </div>
           ${renderSlotQuota(a)}
+          ${renderSlotConsentTip(a)}
           <div class="slot-actions">
             <button class="btn primary btn-sm" data-act="open-chat" data-id="${esc(a.id)}">✨ 开始对话</button>
             <button class="btn btn-sm" data-act="refresh-usage" data-id="${esc(a.id)}">刷新额度</button>
@@ -326,12 +364,16 @@
       modSel.value = "Neon";
     }
     if (note) {
+      const activeAcc = (state?.accounts || []).find((a) => a.isActive) || state?.accounts?.[0];
+      const consentTip = isTask && activeAcc && activeAcc.taskConsentStatus !== "accepted"
+        ? `<br/>💡 <strong>账号「${esc(activeAcc.label)}」任务模式${activeAcc.taskConsentStatus === "required" ? "需要手动授权" : "尚未确认授权"}：</strong>新账号首次用任务模式发消息时 Google 会弹出「将任务交给 Gemini」确认窗，请在「账号槽位」中打开原网页切到「任务」点一次「继续」即可永久解锁。`
+        : "";
       if (modSel.value === "Carbon") {
-        note.textContent = "提示：4 Carbon（代码和复杂工作）仅 Google AI Ultra 订阅解锁；Pro 及以下账号派单时检测到锁定会自动回退沿用当前可用模型。";
+        note.innerHTML = `提示：<strong>4 Carbon</strong>（代码和复杂工作）仅 Google AI Ultra 订阅解锁；Pro 及以下账号检测到锁定会自动回退沿用当前可用模型。${consentTip}`;
       } else if (isTask) {
-        note.textContent = "提示：当前默认「任务」模式（无思考等级子选项）；如需手动指定思考等级（低 / 中 / 高），请切换为「对话」模式。";
+        note.innerHTML = `提示：当前默认「任务」模式（无思考等级与 Deep Research 选项）；每个账号的任务授权状态可在「账号槽位」页独立查看。${consentTip}`;
       } else {
-        note.textContent = "提示：当前默认「对话」模式，可自由组合模型档位与思考等级（低 / 中 / 高）；4 Carbon 仅 Ultra 账号可用。";
+        note.textContent = "提示：当前默认「对话」模式，可自由组合模型档位、思考等级（低 / 中 / 高）及 Deep Research；4 Carbon 仅 Ultra 账号可用。";
       }
     }
   }
@@ -340,11 +382,30 @@
     const wmSel = $("benchWorkMode");
     const modSel = $("benchModelHint");
     const thkSel = $("benchThinkingLevel");
+    const drSel = $("benchMode");
+    const notice = $("benchTaskNotice");
+    const noticeText = $("benchTaskNoticeText");
     if (!wmSel || !modSel || !thkSel) return;
     const effWm = wmSel.value || (state?.config?.defaultWorkMode === "chat" ? "chat" : "task");
     const isTask = effWm !== "chat";
     thkSel.disabled = isTask;
     if (isTask) thkSel.value = "";
+    if (drSel) {
+      drSel.disabled = isTask;
+      if (isTask) drSel.value = "default";
+    }
+    const selAccId = $("benchAccount")?.value || state?.config?.activeAccountId || "";
+    const selAcc = (state?.accounts || []).find((a) => a.id === selAccId);
+    const needTip = isTask && selAcc && selAcc.taskConsentStatus !== "accepted";
+    if (notice) {
+      notice.classList.toggle("hidden", !needTip);
+      notice.classList.toggle("is-subtle", selAcc?.taskConsentStatus !== "required");
+    }
+    if (needTip && noticeText) {
+      noticeText.innerHTML = selAcc.taskConsentStatus === "required"
+        ? `⚠ <strong>槽位「${esc(selAcc.label)}」任务模式需要授权：</strong>上次已被 Google「将任务交给 Gemini」免责弹窗拦截，请先在原网页切到「任务」手动点一次「继续」。`
+        : `💡 <strong>槽位「${esc(selAcc.label)}」任务模式待确认：</strong>若该账号从未用过「任务」模式，首次发送会被 Google 条款弹窗拦截；请先在原网页点一次「继续」解锁（成功跑完一次任务会自动转绿）。`;
+    }
     const autoOpt = modSel.querySelector('option[value="auto"]');
     if (autoOpt) autoOpt.disabled = isTask;
     if (isTask && modSel.value === "auto") modSel.value = "";
@@ -645,6 +706,11 @@
         renderAll();
         startAutoLoginWatch(id);
         showToast(r.message || "已打开登录窗口，登录后将自动检测并更新状态");
+      } else if (act === "mark-consent") {
+        const r = await api("/api/accounts/task-consent", { method: "POST", body: { id, status: "accepted" } });
+        state = r.state;
+        renderAll();
+        showToast("已标记该账号「任务」模式已授权");
       } else if (act === "refresh-usage") {
         showToast("正在后台静默拉取当前用量与每周限额...");
         const r = await api("/api/accounts/usage", { method: "POST", body: { id, forceRefresh: true } });
@@ -711,6 +777,14 @@
   $("cfgDefaultWorkMode")?.addEventListener("change", syncWorkModeSettingUi);
   $("cfgDefaultModel")?.addEventListener("change", syncWorkModeSettingUi);
   $("benchWorkMode")?.addEventListener("change", syncBenchWorkModeUi);
+  $("benchAccount")?.addEventListener("change", syncBenchWorkModeUi);
+  $("btnBenchOpenAuth")?.addEventListener("click", async () => {
+    const id = $("benchAccount")?.value || state?.config?.activeAccountId || "";
+    try {
+      const r = await api("/api/accounts/open-login", { method: "POST", body: { id } });
+      showToast(r.message || "已打开原网页，请在「任务」模式发任意一句并点一次「继续」完成首次授权");
+    } catch (e) { showToast(e.message); }
+  });
 
   $("btnSaveSettings").addEventListener("click", async () => {
     try {

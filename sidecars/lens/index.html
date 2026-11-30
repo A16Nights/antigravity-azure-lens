@@ -227,37 +227,37 @@
                           <span class="gm-menu-item-arrow" data-gm-ico="chevronRight"></span>
                         </button>
                         <div class="gm-submenu">
-                          <button type="button" class="gm-menu-item" data-plus-act="source" data-source="导入代码">
-                            <span class="gm-menu-item-l"><span data-gm-ico="code"></span><span>导入代码</span></span>
-                          </button>
                           <button type="button" class="gm-menu-item" data-plus-act="source" data-source="Google 相册">
                             <span class="gm-menu-item-l"><span data-gm-ico="photo"></span><span>Google 相册</span></span>
                           </button>
-                          <button type="button" class="gm-menu-item" data-plus-act="source" data-source="笔记本">
+                          <button type="button" class="gm-menu-item" data-plus-act="source" data-source="导入代码">
+                            <span class="gm-menu-item-l"><span data-gm-ico="code"></span><span>导入代码</span></span>
+                          </button>
+                          <button type="button" class="gm-menu-item" data-chat-only="1" data-plus-act="source" data-source="笔记本">
                             <span class="gm-menu-item-l"><span data-gm-ico="notebook"></span><span>笔记本</span></span>
                           </button>
                         </div>
                       </div>
 
-                      <div class="gm-pop-sep"></div>
+                      <div class="gm-pop-sep" data-chat-only="1"></div>
 
-                      <button type="button" class="gm-menu-item" data-plus-tool="在 Google 上搜索">
+                      <button type="button" class="gm-menu-item" data-chat-only="1" data-plus-tool="在 Google 上搜索">
                         <span class="gm-menu-item-l"><span data-gm-ico="search"></span><span>在 Google 上搜索</span></span>
                       </button>
-                      <button type="button" class="gm-menu-item" data-plus-tool="制作图片">
+                      <button type="button" class="gm-menu-item" data-chat-only="1" data-plus-tool="制作图片">
                         <span class="gm-menu-item-l"><span data-gm-ico="makeImage"></span><span>制作图片</span></span>
                       </button>
-                      <button type="button" class="gm-menu-item" data-plus-tool="制作视频">
+                      <button type="button" class="gm-menu-item" data-chat-only="1" data-plus-tool="制作视频">
                         <span class="gm-menu-item-l"><span data-gm-ico="makeVideo"></span><span>制作视频</span></span>
                       </button>
-                      <button type="button" class="gm-menu-item" data-plus-tool="制作音乐">
+                      <button type="button" class="gm-menu-item" data-chat-only="1" data-plus-tool="制作音乐">
                         <span class="gm-menu-item-l"><span data-gm-ico="makeMusic"></span><span>制作音乐</span></span>
                       </button>
-                      <button type="button" class="gm-menu-item" data-plus-tool="Canvas">
+                      <button type="button" class="gm-menu-item" data-chat-only="1" data-plus-tool="Canvas">
                         <span class="gm-menu-item-l"><span data-gm-ico="canvas"></span><span>Canvas</span></span>
                       </button>
 
-                      <div class="gm-sub-wrap" id="subToolsWrap">
+                      <div class="gm-sub-wrap" id="subToolsWrap" data-chat-only="1">
                         <button type="button" class="gm-menu-item" data-sub-toggle="subToolsWrap">
                           <span class="gm-menu-item-l"><span data-gm-ico="moreHoriz"></span><span>更多工具</span></span>
                           <span class="gm-menu-item-arrow" data-gm-ico="chevronRight"></span>
@@ -441,6 +441,10 @@
             <label>续聊链接（可选）</label>
             <input id="benchChatUrl" type="text" placeholder="填上次返回的 https://gemini.google.com/app/..." />
           </div>
+        </div>
+        <div id="benchTaskNotice" class="task-consent-tip hidden">
+          <span id="benchTaskNoticeText"></span>
+          <button type="button" id="btnBenchOpenAuth" class="btn btn-sm">打开原网页授权</button>
         </div>
         <div class="form-row">
           <label>本机附件路径（可选，每行一个绝对路径）</label>

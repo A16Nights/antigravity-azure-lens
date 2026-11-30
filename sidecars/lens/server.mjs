@@ -596,6 +596,13 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
+      if (pathname === "/api/accounts/task-consent") {
+        const status = ["accepted", "required", "unknown"].includes(body.status) ? body.status : "accepted";
+        const acc = store.updateAccount(body.id, { taskConsentStatus: status });
+        sendJson(res, 200, { ok: true, account: acc, state: await buildFullState() });
+        return;
+      }
+
       if (pathname === "/api/accounts/usage") {
         if (body.id) {
           const out = await chatBridge.refreshAccountUsage(body.id, { forceRefresh: body.forceRefresh !== false });

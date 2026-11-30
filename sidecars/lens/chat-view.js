@@ -330,7 +330,13 @@
     if (scr && $("chatPlusMenu")?.classList.contains("hidden")) {
       scr.classList.toggle("pill-open", isTask);
     }
-    if (isTask) currentThinkingName = "";
+    if (isTask) {
+      currentThinkingName = "";
+      if (activeTool) {
+        activeTool = "";
+        updateActiveToolUi();
+      }
+    }
     refreshModelButtonLabel();
   }
 

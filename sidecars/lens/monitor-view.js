@@ -43,6 +43,7 @@ window.AzureLensMonitor = (() => {
 
   function statusMeta(st) {
     if (st === "ok" || st === "completed") return { cls: "ok", label: "已完成" };
+    if (st === "consent_required") return { cls: "warn", label: "需授权任务模式" };
     if (st === "login_required") return { cls: "warn", label: "需手动登录" };
     if (st === "challenge_required") return { cls: "warn", label: "需安全验证" };
     if (st === "running") return { cls: "live", label: "正在执行" };
@@ -376,6 +377,9 @@ window.AzureLensMonitor = (() => {
           ${!isOpen && h.answerPreview ? `<div class="run-preview">${esc(h.answerPreview)}</div>` : ""}
           ${!isOpen && h.error ? `<div class="run-preview" style="color:#fb7185;">报错：${esc(h.error)}</div>` : ""}
           <div class="run-actions-row">
+            ${h.status === "consent_required" || h.status === "login_required" || h.status === "challenge_required"
+              ? `<button type="button" class="btn primary btn-sm" data-hact="open-auth" data-acc="${esc(h.accountId)}">🔓 打开原网页完成确认</button>`
+              : ""}
             ${h.chatUrl ? `<button type="button" class="btn primary btn-sm" data-hact="open-chat-url" data-url="${esc(h.chatUrl)}" data-acc="${esc(h.accountId)}">✨ 在原生对话打开</button>` : ""}
             ${h.answer ? `<button type="button" class="btn btn-sm" data-hact="copy-answer" data-hid="${esc(h.id)}">复制结论</button>` : ""}
             <button type="button" class="btn btn-sm danger" data-hact="delete" data-hid="${esc(h.id)}">删除</button>
@@ -475,6 +479,15 @@ window.AzureLensMonitor = (() => {
         const hid = btn.dataset.hid || "";
         const item = (ctx?.getState()?.history || []).find((x) => x.id === hid);
 
+        if (act === "open-auth") {
+          try {
+            const r = await ctx.api("/api/accounts/open-login", { method: "POST", body: { id: btn.dataset.acc || "" } });
+            ctx.showToast(r.message || "已打开原网页窗口，请手动完成确认后重试");
+          } catch (e) {
+            ctx.showToast(e.message);
+          }
+          return;
+        }
         if (act === "open-chat-url") {
           ctx.switchTab("chat");
           window.AzureLensChat?.openAccount(btn.dataset.acc || "", btn.dataset.url);
