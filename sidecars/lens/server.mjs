@@ -181,12 +181,13 @@ async function buildFullState() {
   }
   return {
     ok: true,
-    version: "0.1.0",
+    version: "0.2.0",
     dataDir: store.dataDir,
     config: cfg,
     accounts,
     browsers: detectInstalledBrowsers(),
-    history: store.getHistory(30),
+    activeRuns: store.getActiveRuns(),
+    history: store.getHistory(60),
     sidebar: {
       enabled: isLeftSidebarEnabled(PLUGIN_ID),
       plugins: listOwnedPluginsNavState()
@@ -219,7 +220,9 @@ const server = http.createServer(async (req, res) => {
     const STATIC_FILES = {
       "/styles.css": ["styles.css", "text/css; charset=utf-8"],
       "/gemini-theme.css": ["gemini-theme.css", "text/css; charset=utf-8"],
+      "/monitor.css": ["monitor.css", "text/css; charset=utf-8"],
       "/app.js": ["app.js", "application/javascript; charset=utf-8"],
+      "/monitor-view.js": ["monitor-view.js", "application/javascript; charset=utf-8"],
       "/chat-view.js": ["chat-view.js", "application/javascript; charset=utf-8"],
       "/gem-icons.js": ["gem-icons.js", "application/javascript; charset=utf-8"],
       "/gem-md.js": ["gem-md.js", "application/javascript; charset=utf-8"],
@@ -232,7 +235,7 @@ const server = http.createServer(async (req, res) => {
       const [fname, mime] = STATIC_FILES[pathname];
       const fpath = path.join(__dirname, fname);
       if (!fs.existsSync(fpath)) { sendJson(res, 404, { ok: false, error: "Static file missing" }); return; }
-      res.writeHead(200, { "Content-Type": mime });
+      res.writeHead(200, { "Content-Type": mime, "Cache-Control": "no-store" });
       res.end(fs.readFileSync(fpath, "utf8"));
       return;
     }
@@ -274,6 +277,11 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && pathname === "/api/state") {
       sendJson(res, 200, await buildFullState());
+      return;
+    }
+
+    if (req.method === "GET" && pathname === "/api/active-runs") {
+      sendJson(res, 200, { ok: true, activeRuns: store.getActiveRuns() });
       return;
     }
 
@@ -555,7 +563,31 @@ const server = http.createServer(async (req, res) => {
         const info = await driver.inspectAccount(body.id, {
           autoLaunch: body.autoLaunch !== false
         });
+        if (info?.status === "ready") {
+          await chatBridge.refreshAccountUsage(body.id, { forceRefresh: true }).catch(() => {});
+        }
         sendJson(res, 200, { ok: true, info, state: await buildFullState() });
+        return;
+      }
+
+      if (pathname === "/api/accounts/usage") {
+        if (body.id) {
+          const out = await chatBridge.refreshAccountUsage(body.id, { forceRefresh: body.forceRefresh !== false });
+          sendJson(res, 200, { ...out, state: await buildFullState() });
+          return;
+        }
+        const cfg = store.getConfig();
+        const results = [];
+        for (const acc of cfg.accounts) {
+          const probe = await browser.probeCdp(acc.port);
+          if (body.onlyOnline && !probe.alive) continue;
+          const out = await chatBridge.refreshAccountUsage(acc.id, { forceRefresh: Boolean(body.forceRefresh) }).catch((e) => ({
+            ok: false,
+            error: e?.message || String(e)
+          }));
+          results.push({ accountId: acc.id, ...out });
+        }
+        sendJson(res, 200, { ok: true, results, state: await buildFullState() });
         return;
       }
 
@@ -576,10 +608,19 @@ const server = http.createServer(async (req, res) => {
           account: body.account || "",
           chatUrl: body.chatUrl || "",
           mode: body.mode || "default",
+          workMode: body.workMode || "",
           modelHint: body.modelHint || "",
-          timeoutSec: Number(body.timeoutSec) || 0
+          thinkingLevel: body.thinkingLevel || "",
+          timeoutSec: Number(body.timeoutSec) || 0,
+          source: "bench"
         });
-        sendJson(res, 200, { ...resAsk, history: store.getHistory(30) });
+        sendJson(res, 200, { ...resAsk, activeRuns: store.getActiveRuns(), history: store.getHistory(60) });
+        return;
+      }
+
+      if (pathname === "/api/history/delete") {
+        const deleted = store.deleteHistoryItem(String(body.id || ""));
+        sendJson(res, 200, { ok: true, deleted, history: store.getHistory(60) });
         return;
       }
 

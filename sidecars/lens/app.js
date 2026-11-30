@@ -135,6 +135,63 @@
       : '<span class="pill">未初始化</span>';
   }
 
+  function renderQuotaItem(q, fallbackLabel) {
+    if (!q) {
+      return `
+        <div class="quota-item">
+          <div class="quota-row">
+            <span class="quota-label">${esc(fallbackLabel)}</span>
+            <span class="muted">暂无数据</span>
+          </div>
+          <div class="quota-bar-track"><div class="quota-bar-fill" style="width:0%;"></div></div>
+        </div>
+      `;
+    }
+    const used = Number.isFinite(Number(q.usedPercent)) ? Math.max(0, Math.min(100, Number(q.usedPercent))) : 0;
+    const remain = Math.max(0, Math.round((100 - used) * 10) / 10);
+    const tone = used >= 85 ? "danger" : used >= 65 ? "warn" : "";
+    const barWidth = Math.max(remain > 0 ? 4 : 0, Math.min(100, remain));
+    return `
+      <div class="quota-item">
+        <div class="quota-row">
+          <span class="quota-label">${esc(q.label || fallbackLabel)}</span>
+          <span class="quota-pct ${tone}">剩余 ${remain}% <span class="muted" style="font-weight:400;">(已用 ${used}%)</span></span>
+        </div>
+        <div class="quota-bar-track">
+          <div class="quota-bar-fill ${tone}" style="width:${barWidth}%;"></div>
+        </div>
+        ${q.reset ? `<div class="quota-reset" title="${esc(q.reset)}">${esc(q.reset)}</div>` : ""}
+      </div>
+    `;
+  }
+
+  function renderSlotQuota(acc) {
+    const q = acc?.usageQuota;
+    if (!q || (!q.current && !q.weekly)) {
+      return `
+        <div class="slot-quota-wrap">
+          <div class="slot-quota-empty">
+            <span>暂未读取当前用量与每周限额</span>
+            <span class="muted">${acc.browserRunning ? "点击下方「刷新额度」拉取" : "在线或点「刷新额度」后显示"}</span>
+          </div>
+        </div>
+      `;
+    }
+    const ts = q.updatedAt ? new Date(q.updatedAt).toLocaleTimeString("zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit" }) : "";
+    return `
+      <div class="slot-quota-wrap">
+        <div class="slot-quota-head">
+          <span>用量限额${q.tier ? ` · ${esc(q.tier)}` : ""}</span>
+          ${ts ? `<span>更新于 ${esc(ts)}</span>` : ""}
+        </div>
+        <div class="slot-quota-grid">
+          ${renderQuotaItem(q.current, "当前用量")}
+          ${renderQuotaItem(q.weekly, "每周限额")}
+        </div>
+      </div>
+    `;
+  }
+
   function renderAccounts() {
     const box = $("accountsList");
     const sel = $("benchAccount");
@@ -179,8 +236,10 @@
             ${a.proxy ? `<span>独立代理: ${esc(a.proxy)}</span>` : ""}
             ${a.note ? `<span>备注: ${esc(a.note)}</span>` : ""}
           </div>
+          ${renderSlotQuota(a)}
           <div class="slot-actions">
             <button class="btn primary btn-sm" data-act="open-chat" data-id="${esc(a.id)}">✨ 开始对话</button>
+            <button class="btn btn-sm" data-act="refresh-usage" data-id="${esc(a.id)}">刷新额度</button>
             <button class="btn btn-sm" data-act="edit" data-id="${esc(a.id)}">✏️ 编辑备注</button>
             ${!a.isActive ? `<button class="btn btn-sm" data-act="activate" data-id="${esc(a.id)}">设为默认</button>` : ""}
             <button class="btn btn-sm" data-act="login" data-id="${esc(a.id)}">打开登录窗</button>
@@ -216,37 +275,12 @@
   }
 
   function renderHistory() {
-    const box = $("historyList");
-    const items = state?.history || [];
-    if (!items.length) {
-      box.innerHTML = '<p class="muted">还没有派单记录，去「副脑派单」试跑一条或直接让主脑调用 lens_ask 吧~</p>';
+    if (window.AzureLensMonitor?.render) {
+      window.AzureLensMonitor.render();
       return;
     }
-    box.innerHTML = items
-      .map((h) => `
-        <div class="slot-card">
-          <div class="slot-top">
-            <div class="slot-title-wrap">
-              <span class="slot-name">${esc(h.accountLabel || h.accountId)}</span>
-              <span class="pill ${h.status === "ok" ? "ok" : "err"}">${esc(h.status)}</span>
-              <span class="pill">${h.mode === "deep_research" ? "Deep Research" : "普通"}</span>
-            </div>
-            <span class="muted">${new Date(h.createdAt).toLocaleString()} · ${(h.durationMs / 1000).toFixed(1)}s</span>
-          </div>
-          <div class="slot-meta">
-            <span>提示词: ${esc(h.promptPreview)}</span>
-            ${h.files?.length ? `<span>附件: ${esc(h.files.join(", "))}</span>` : ""}
-          </div>
-          ${h.answerPreview ? `<p class="muted" style="margin-top:6px;">回复预览: ${esc(h.answerPreview)}</p>` : ""}
-          ${h.error ? `<p style="margin:6px 0 0;color:var(--rose);font-size:12px;">${esc(h.error)}</p>` : ""}
-          <div class="slot-actions">
-            ${h.chatUrl ? `<button class="btn primary btn-sm" data-hact="open-chat-url" data-url="${esc(h.chatUrl)}" data-acc="${esc(h.accountId)}">✨ 在原生对话打开</button>` : ""}
-            ${h.chatUrl ? `<button class="btn btn-sm" data-hact="followup" data-url="${esc(h.chatUrl)}" data-acc="${esc(h.accountId)}">带入派单续聊</button>` : ""}
-            ${h.answer ? `<button class="btn btn-sm" data-hact="view" data-hid="${esc(h.id)}">查看完整结论</button>` : ""}
-          </div>
-        </div>
-      `)
-      .join("");
+    const box = $("historyList");
+    if (box) box.innerHTML = '<p class="muted">执行监控模块加载中...</p>';
   }
 
   function syncAppModeButton(on) {
@@ -274,10 +308,61 @@
     }
   }
 
+  function syncWorkModeSettingUi() {
+    const wmSel = $("cfgDefaultWorkMode");
+    const modSel = $("cfgDefaultModel");
+    const thkSel = $("cfgDefaultThinking");
+    const thkHint = $("cfgThinkingHint");
+    const note = $("cfgModelNote");
+    if (!wmSel || !modSel || !thkSel) return;
+    const isTask = wmSel.value !== "chat";
+    thkSel.disabled = isTask;
+    if (thkHint) {
+      thkHint.textContent = isTask ? "（任务模式无思考等级选项）" : "（对话模式生效）";
+    }
+    const autoOpt = modSel.querySelector('option[value="auto"]');
+    if (autoOpt) autoOpt.disabled = isTask;
+    if (isTask && modSel.value === "auto") {
+      modSel.value = "Neon";
+    }
+    if (note) {
+      if (modSel.value === "Carbon") {
+        note.textContent = "提示：4 Carbon（代码和复杂工作）仅 Google AI Ultra 订阅解锁；Pro 及以下账号派单时检测到锁定会自动回退沿用当前可用模型。";
+      } else if (isTask) {
+        note.textContent = "提示：当前默认「任务」模式（无思考等级子选项）；如需手动指定思考等级（低 / 中 / 高），请切换为「对话」模式。";
+      } else {
+        note.textContent = "提示：当前默认「对话」模式，可自由组合模型档位与思考等级（低 / 中 / 高）；4 Carbon 仅 Ultra 账号可用。";
+      }
+    }
+  }
+
+  function syncBenchWorkModeUi() {
+    const wmSel = $("benchWorkMode");
+    const modSel = $("benchModelHint");
+    const thkSel = $("benchThinkingLevel");
+    if (!wmSel || !modSel || !thkSel) return;
+    const effWm = wmSel.value || (state?.config?.defaultWorkMode === "chat" ? "chat" : "task");
+    const isTask = effWm !== "chat";
+    thkSel.disabled = isTask;
+    if (isTask) thkSel.value = "";
+    const autoOpt = modSel.querySelector('option[value="auto"]');
+    if (autoOpt) autoOpt.disabled = isTask;
+    if (isTask && modSel.value === "auto") modSel.value = "";
+  }
+
   function renderSettings() {
     const cfg = state?.config || {};
     $("cfgBrowserPath").value = cfg.browserPath || "";
     $("cfgDefaultProxy").value = cfg.defaultProxy || "";
+    $("cfgDefaultWorkMode").value = cfg.defaultWorkMode === "chat" ? "chat" : "task";
+    const mVal = String(cfg.defaultModelHint ?? "Neon").trim() || "Neon";
+    const modSel = $("cfgDefaultModel");
+    if (modSel) {
+      const matchedOpt = Array.from(modSel.options).find((o) => o.value.toLowerCase() === mVal.toLowerCase());
+      modSel.value = matchedOpt ? matchedOpt.value : "Neon";
+    }
+    $("cfgDefaultThinking").value = cfg.defaultThinkingLevel || "";
+    $("cfgMaxConcurrency").value = cfg.maxConcurrencyPerAccount || 4;
     $("cfgTimeout").value = cfg.defaultTimeoutSec || 180;
     $("cfgDrTimeout").value = cfg.deepResearchTimeoutSec || 600;
     $("cfgMinimized").checked = cfg.launchMinimized !== false;
@@ -286,7 +371,10 @@
     $("cfgAvoidWidget").checked = Boolean(cfg.avoidRightWidget);
     $("cfgAvoidOffset").value = cfg.avoidRightOffsetPx || 185;
     $("cfgFailover").checked = Boolean(cfg.enableFailoverSwitch);
-    $("cfgParallel").checked = Boolean(cfg.enableParallelBatch);
+    $("cfgParallel").checked = cfg.enableParallelBatch !== false;
+    $("cfgPerTurnReinforce").checked = cfg.perTurnReinforce !== false;
+    syncWorkModeSettingUi();
+    syncBenchWorkModeUi();
     syncAppModeButton(cfg.appWindowMode);
     syncAvoidWidgetUi(cfg.avoidRightWidget, cfg.avoidRightOffsetPx);
     $("dataDirLabel").textContent = `数据目录: ${state?.dataDir || ""}`;
@@ -308,10 +396,32 @@
     renderAll();
   }
 
+  let autoUsageSyncing = false;
+  function maybeSyncOnlineQuotas() {
+    if (autoUsageSyncing) return;
+    const accounts = state?.accounts || [];
+    const staleMs = 5 * 60 * 1000;
+    const needSync = accounts.some(
+      (a) => a.browserRunning && (!a.usageQuota?.updatedAt || Date.now() - Number(a.usageQuota.updatedAt) > staleMs)
+    );
+    if (!needSync) return;
+    autoUsageSyncing = true;
+    api("/api/accounts/usage", { method: "POST", body: { onlyOnline: true, forceRefresh: false } })
+      .then((r) => {
+        if (r?.state) {
+          state = r.state;
+          renderAccounts();
+        }
+      })
+      .catch(() => {})
+      .finally(() => { autoUsageSyncing = false; });
+  }
+
   // 页签切换
   document.querySelectorAll(".tab").forEach((btn) => {
     btn.addEventListener("click", () => {
       switchTab(btn.dataset.tab);
+      if (btn.dataset.tab === "accounts") maybeSyncOnlineQuotas();
     });
   });
 
@@ -410,6 +520,15 @@
         renderAll();
         startAutoLoginWatch(id);
         showToast(r.message || "已打开登录窗口，登录后将自动检测并更新状态");
+      } else if (act === "refresh-usage") {
+        showToast("正在后台静默拉取当前用量与每周限额...");
+        const r = await api("/api/accounts/usage", { method: "POST", body: { id, forceRefresh: true } });
+        state = r.state;
+        renderAll();
+        if (r.loginRequired) showToast("该槽位尚未登录 Google 账号");
+        else if (r.challengeRequired) showToast("触发安全验证，请打开登录窗处理");
+        else if (r.usageQuota) showToast("双额度已更新");
+        else showToast("未能解析该账号的额度页面");
       } else if (act === "inspect") {
         showToast("正在连接探测槽位状态...");
         const r = await api("/api/accounts/inspect", { method: "POST", body: { id, autoLaunch: true } });
@@ -464,13 +583,22 @@
     } catch (e) { showToast(e.message); }
   });
 
+  $("cfgDefaultWorkMode")?.addEventListener("change", syncWorkModeSettingUi);
+  $("cfgDefaultModel")?.addEventListener("change", syncWorkModeSettingUi);
+  $("benchWorkMode")?.addEventListener("change", syncBenchWorkModeUi);
+
   $("btnSaveSettings").addEventListener("click", async () => {
     try {
+      const workMode = $("cfgDefaultWorkMode").value === "chat" ? "chat" : "task";
       await api("/api/settings", {
         method: "POST",
         body: {
           browserPath: $("cfgBrowserPath").value.trim(),
           defaultProxy: $("cfgDefaultProxy").value.trim(),
+          defaultWorkMode: workMode,
+          defaultModelHint: $("cfgDefaultModel").value.trim(),
+          defaultThinkingLevel: workMode === "chat" ? $("cfgDefaultThinking").value.trim() : "",
+          maxConcurrencyPerAccount: Number($("cfgMaxConcurrency").value) || 4,
           defaultTimeoutSec: Number($("cfgTimeout").value),
           deepResearchTimeoutSec: Number($("cfgDrTimeout").value),
           launchMinimized: $("cfgMinimized").checked,
@@ -479,7 +607,8 @@
           avoidRightWidget: $("cfgAvoidWidget").checked,
           avoidRightOffsetPx: Number($("cfgAvoidOffset").value) || 185,
           enableFailoverSwitch: $("cfgFailover").checked,
-          enableParallelBatch: $("cfgParallel").checked
+          enableParallelBatch: $("cfgParallel").checked,
+          perTurnReinforce: $("cfgPerTurnReinforce").checked
         }
       });
       await refreshState();
@@ -503,7 +632,9 @@
         body: {
           account: $("benchAccount").value,
           mode: $("benchMode").value,
+          workMode: $("benchWorkMode").value,
           modelHint: $("benchModelHint").value.trim(),
+          thinkingLevel: $("benchThinkingLevel").disabled ? "" : $("benchThinkingLevel").value.trim(),
           chatUrl: $("benchChatUrl").value.trim(),
           files,
           prompt
@@ -529,34 +660,20 @@
     }
   });
 
-  $("historyList").addEventListener("click", (ev) => {
-    const btn = ev.target.closest("button[data-hact]");
-    if (!btn) return;
-    if (btn.dataset.hact === "open-chat-url") {
-      switchTab("chat");
-      window.AzureLensChat?.openAccount(btn.dataset.acc || "", btn.dataset.url);
-      showToast("正在原生对话中加载该历史记录");
-    } else if (btn.dataset.hact === "followup") {
-      $("benchChatUrl").value = btn.dataset.url;
-      if (btn.dataset.acc) $("benchAccount").value = btn.dataset.acc;
-      switchTab("bench");
-      showToast("已填入续聊链接，可以直接追问");
-    } else if (btn.dataset.hact === "view") {
-      const item = (state?.history || []).find((x) => x.id === btn.dataset.hid);
-      if (!item) return;
-      $("benchResultBox").classList.remove("hidden");
-      $("benchMeta").textContent = `${item.accountLabel} · ${item.chatUrl || ""}`;
-      $("benchAnswer").textContent = item.answer || "";
-      switchTab("bench");
-    }
+  window.AzureLensMonitor?.init({
+    api,
+    getState: () => state,
+    refreshState,
+    showToast,
+    switchTab
   });
 
   $("btnClearHistory").addEventListener("click", async () => {
-    if (!confirm("确定清空所有派单历史吗？")) return;
+    if (!confirm("确定清空所有执行监控历史吗？")) return;
     const r = await api("/api/history/clear", { method: "POST", body: {} });
     state.history = r.history || [];
     renderHistory();
-    showToast("已清空历史");
+    showToast("已清空执行监控历史");
   });
 
   // 初始刷新：若默认账号曾登录就绪或在线，自动在后台隐形无感重连（关掉原网页窗口也不会断联）

@@ -167,6 +167,10 @@ test("Sidecar HTTP 服务启动、HTML 注入、Token 鉴权与 API 读写", asy
 
     const chatJsRes = await fetch(`http://127.0.0.1:${testPort}/chat-view.js`);
     assert.equal(chatJsRes.status, 200);
+    const monJsRes = await fetch(`http://127.0.0.1:${testPort}/monitor-view.js`);
+    assert.equal(monJsRes.status, 200);
+    const monCssRes = await fetch(`http://127.0.0.1:${testPort}/monitor.css`);
+    assert.equal(monCssRes.status, 200);
     const cssRes = await fetch(`http://127.0.0.1:${testPort}/styles.css`);
     assert.equal(cssRes.status, 200);
 
@@ -174,7 +178,7 @@ test("Sidecar HTTP 服务启动、HTML 注入、Token 鉴权与 API 读写", asy
     const unauth = await fetch(`http://127.0.0.1:${testPort}/api/state`);
     assert.equal(unauth.status, 401);
 
-    // 带 Token 应 200
+    // 带 Token 应 200，且附带 activeRuns 与执行监控接口
     const stRes = await fetch(`http://127.0.0.1:${testPort}/api/state`, {
       headers: { "x-sidecar-token": testToken }
     });
@@ -182,6 +186,15 @@ test("Sidecar HTTP 服务启动、HTML 注入、Token 鉴权与 API 读写", asy
     const st = await stRes.json();
     assert.equal(st.ok, true);
     assert.equal(st.accounts.length, 1);
+    assert.ok(Array.isArray(st.activeRuns));
+
+    const arRes = await fetch(`http://127.0.0.1:${testPort}/api/active-runs`, {
+      headers: { "x-sidecar-token": testToken }
+    });
+    assert.equal(arRes.status, 200);
+    const ar = await arRes.json();
+    assert.equal(ar.ok, true);
+    assert.ok(Array.isArray(ar.activeRuns));
 
     const chatStateRes = await fetch(`http://127.0.0.1:${testPort}/api/chat/state`, {
       headers: { "x-sidecar-token": testToken }
@@ -239,16 +252,26 @@ test("双标签页物理隔离：Live 与 Worker 绝不互抢标签页，单页�
   }
 });
 
-test("纯净 --app 窗口开关（默认开启）、挂件避让、限流切号与多账号并行派发行为验证", async () => {
+test("纯净 --app 窗口开关（默认开启）、默认 Neon 档位、单账号多标签页并行、限流切号与多账号可选轮询验证", async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "azure-lens-adv-"));
   try {
     const store = new LensStore(tmpDir);
     const cfg = store.ensureInitialized();
     assert.equal(cfg.appWindowMode, true);
+    assert.equal(cfg.defaultWorkMode, "task");
+    assert.equal(cfg.defaultModelHint, "Neon");
+    assert.equal(cfg.defaultThinkingLevel, "");
+    assert.equal(cfg.maxConcurrencyPerAccount, 4);
+    const updatedMode = store.updateSettings({ defaultWorkMode: "chat", defaultThinkingLevel: "高" });
+    assert.equal(updatedMode.defaultWorkMode, "chat");
+    assert.equal(updatedMode.defaultThinkingLevel, "高");
+    store.updateSettings({ defaultWorkMode: "task", defaultThinkingLevel: "" });
+    assert.equal(cfg.perTurnReinforce, true);
     assert.equal(cfg.avoidRightWidget, false);
     assert.equal(cfg.avoidRightOffsetPx, 185);
     assert.equal(cfg.enableFailoverSwitch, false);
-    assert.equal(cfg.enableParallelBatch, false);
+    assert.equal(cfg.enableParallelBatch, true);
+
     const updatedAvoid = store.updateSettings({ avoidRightWidget: true, avoidRightOffsetPx: 210 });
     assert.equal(updatedAvoid.avoidRightWidget, true);
     assert.equal(updatedAvoid.avoidRightOffsetPx, 210);
@@ -260,15 +283,47 @@ test("纯净 --app 窗口开关（默认开启）、挂件避让、限流切号�
     const bm = new BrowserManager(store);
     const drv = new GeminiDriver(store, bm);
 
-    // 1. 默认关闭时 batchAsk 应安全拒绝并提示
+    // 1. 手动关闭 enableParallelBatch 后 batchAsk 应安全拒绝并提示
+    store.updateSettings({ enableParallelBatch: false });
     const blocked = await drv.batchAsk([{ prompt: "test" }]);
     assert.equal(blocked.ok, false);
     assert.equal(blocked.code, "PARALLEL_DISABLED");
 
-    // 2. 开启 enableFailoverSwitch 后，slot-1 触发限流应自动切到 acc2 重试成功
+    // 2. 开启 enableFailoverSwitch + enableParallelBatch
     store.updateSettings({ enableFailoverSwitch: true, enableParallelBatch: true, appWindowMode: true });
     assert.equal(store.getConfig().appWindowMode, true);
 
+    // 3. 验证单账号并发独立标签页分配：第 1 个占主 worker，第 2 个并发自动新建 ephemeral 独立页
+    const fakePages = [
+      { id: "live-1", type: "page", url: "https://gemini.google.com/app", webSocketDebuggerUrl: "ws://127.0.0.1:19220/l1" },
+      { id: "worker-1", type: "page", url: "https://gemini.google.com/app", webSocketDebuggerUrl: "ws://127.0.0.1:19220/w1" }
+    ];
+    store.patchRuntimeSession("slot-1", { port: 19220, liveTargetId: "live-1", workerTargetId: "worker-1" });
+    bm.ensureRunning = async () => ({ alive: true });
+    bm.probeCdp = async () => ({ alive: true, targets: fakePages });
+    let nextTabIdx = 2;
+    bm._createNewTab = async (_port, url) => {
+      const t = { id: `worker-${nextTabIdx++}`, type: "page", url, webSocketDebuggerUrl: `ws://127.0.0.1:19220/w${nextTabIdx}` };
+      fakePages.push(t);
+      return t;
+    };
+    const closedIds = [];
+    bm.closeTarget = async (_port, id) => { closedIds.push(id); return true; };
+
+    const slot1 = store.resolveAccount("slot-1");
+    const acq1 = await drv._acquireWorkerTarget(slot1, "https://gemini.google.com/app");
+    const acq2 = await drv._acquireWorkerTarget(slot1, "https://gemini.google.com/app");
+    assert.equal(acq1.target.id, "worker-1");
+    assert.equal(acq1.ephemeral, false);
+    assert.equal(acq2.target.id, "worker-2");
+    assert.equal(acq2.ephemeral, true);
+    assert.notEqual(acq2.target.id, "live-1");
+    drv._busyTargetIds.delete(acq1.target.id);
+    drv._busyTargetIds.delete(acq2.target.id);
+    await bm.closeTarget(19220, acq2.target.id);
+    assert.deepEqual(closedIds, ["worker-2"]);
+
+    // 4. 验证限流自动切号与单账号优先 / multiAccount 可选轮询
     drv._askSingle = async ({ account, prompt }) => {
       const target = account || "slot-1";
       if (target === "slot-1" && prompt === "failover-test") {
@@ -282,12 +337,118 @@ test("纯净 --app 窗口开关（默认开启）、挂件避让、限流切号�
     assert.equal(failRes.accountId, acc2.id);
     assert.equal(failRes.failoverFrom, "slot-1");
 
-    // 3. 开启 enableParallelBatch 后并行派发 2 条任务按账号池轮询分配
-    const batchRes = await drv.batchAsk([{ prompt: "p1" }, { prompt: "p2" }]);
-    assert.equal(batchRes.ok, true);
-    assert.equal(batchRes.total, 2);
-    assert.equal(batchRes.succeeded, 2);
-    assert.notEqual(batchRes.results[0].accountId, batchRes.results[1].accountId);
+    // 默认 batchAsk 走当前激活单账号多会话并行（无需多账号）
+    const singleAccBatch = await drv.batchAsk([{ prompt: "p1" }, { prompt: "p2" }]);
+    assert.equal(singleAccBatch.ok, true);
+    assert.equal(singleAccBatch.total, 2);
+    assert.equal(singleAccBatch.succeeded, 2);
+    assert.equal(singleAccBatch.results[0].accountId, "slot-1");
+    assert.equal(singleAccBatch.results[1].accountId, "slot-1");
+
+    // 显式开启 multiAccount: true 时按就绪账号池轮询
+    const multiAccBatch = await drv.batchAsk([{ prompt: "p1" }, { prompt: "p2" }], { multiAccount: true });
+    assert.equal(multiAccBatch.ok, true);
+    assert.notEqual(multiAccBatch.results[0].accountId, multiAccBatch.results[1].accountId);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("mcp_config.json 核心工具 Eager 暴露与 PreInvocation Hook 行为验证", async () => {
+  const mcpCfg = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, "mcp_config.json"), "utf8"));
+  const tools = mcpCfg?.mcpServers?.["azure-lens"]?.tools || {};
+  assert.equal(tools.lens_ask?.eager, true);
+  assert.equal(tools.lens_batch_ask?.eager, true);
+  assert.equal(tools.lens_accounts?.eager, true);
+
+  const hooksCfg = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, "hooks.json"), "utf8"));
+  assert.ok(Array.isArray(hooksCfg?.["azure-lens"]?.PreInvocation));
+  assert.ok(fs.existsSync(path.join(PLUGIN_ROOT, "hooks", "pre-invocation.mjs")));
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "azure-lens-hook-"));
+  try {
+    const store = new LensStore(tmpDir);
+    store.ensureInitialized();
+    const runHook = (payload) => new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [path.join(PLUGIN_ROOT, "hooks", "pre-invocation.mjs")], {
+        env: { ...process.env, AZURE_LENS_DATA_DIR: tmpDir },
+        stdio: ["pipe", "pipe", "pipe"]
+      });
+      let out = "";
+      child.stdout.on("data", (d) => { out += d.toString("utf8"); });
+      child.on("error", reject);
+      child.on("close", () => resolve(JSON.parse(out.trim() || "{}")));
+      child.stdin.end(JSON.stringify(payload));
+    });
+
+    // 原生模型不注入
+    const nativeRes = await runHook({ modelName: "auto", conversationId: "c1", initialNumSteps: 1 });
+    assert.deepEqual(nativeRes, {});
+
+    // 外接模型注入 Neon + 单账号并行提醒
+    const extRes = await runHook({ modelName: "models/custom/deepseek-r1", conversationId: "c1", initialNumSteps: 2 });
+    const msg = extRes?.injectSteps?.[0]?.systemMessage?.systemMessage || "";
+    assert.ok(msg.includes("Neon") && msg.includes("lens_ask"));
+
+    // 同轮去重不重复注入
+    const dupRes = await runHook({ modelName: "models/custom/deepseek-r1", conversationId: "c1", initialNumSteps: 2 });
+    assert.deepEqual(dupRes, {});
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("执行监控跨进程 activeRuns 生命周期与富轨迹历史记录/单条删除验证", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "azure-lens-mon-"));
+  try {
+    const store = new LensStore(tmpDir);
+    store.ensureInitialized();
+
+    store.upsertActiveRun({
+      runId: "run_live_1",
+      source: "mcp-batch",
+      accountId: "slot-1",
+      accountLabel: "主号",
+      modelRequested: "Neon",
+      modelDetected: "Neon",
+      isolatedTab: true,
+      promptPreview: "并行架构分析任务",
+      step: 3,
+      totalSteps: 6,
+      currentStage: "生成回复中"
+    });
+    const active = store.getActiveRuns();
+    assert.equal(active.length, 1);
+    assert.equal(active[0].runId, "run_live_1");
+    assert.equal(active[0].isolatedTab, true);
+
+    store.removeActiveRun("run_live_1");
+    assert.equal(store.getActiveRuns().length, 0);
+
+    const rec = store.appendHistory({
+      source: "mcp-batch",
+      batchId: "batch_abc",
+      accountId: "slot-1",
+      accountLabel: "主号",
+      modelRequested: "Neon",
+      modelDetected: "Neon",
+      isolatedTab: true,
+      prompt: "完整深度分析指令内容",
+      answer: "## 结论\n- 建议 A",
+      sources: [{ title: "官方文档", url: "https://example.com/docs" }],
+      warnings: ["测试警告"],
+      stepsLog: [{ step: 1, stage: "分配标签页", detail: "并行临时页", ok: true, elapsedMs: 120 }],
+      durationMs: 12300
+    });
+    assert.equal(rec.source, "mcp-batch");
+    assert.equal(rec.modelRequested, "Neon");
+    assert.equal(rec.isolatedTab, true);
+    assert.equal(rec.stepsLog.length, 1);
+    assert.equal(rec.sources.length, 1);
+    assert.equal(rec.warnings.length, 1);
+
+    assert.equal(store.deleteHistoryItem(rec.id), true);
+    assert.equal(store.getHistory(10).length, 0);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

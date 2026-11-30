@@ -14,13 +14,13 @@ const TOOLS = [
   {
     name: "lens_ask",
     description:
-      "通过苍蓝星瞳向独立浏览器 Profile 中的 Gemini 网页端派发任务：支持联网资料搜集、Deep Research 深度研究、静默上传本机代码/文档/PDF/图片审阅并回收完整 Markdown 结论，支持指定不同 Google 账号槽位和续聊。",
+      "调用苍蓝星瞳（默认任务档位 Neon，同级高智能分析副脑）：向 Gemini 网页端派发深度分析、架构决策、方案推荐/执行方向建议、联网调研、Deep Research 或静默上传本机代码/文档/PDF/图片审阅并回收完整 Markdown 结论。支持单账号下同时并发开多个独立会话标签页互不干扰，也可指定账号槽位或传 chatUrl 续聊。",
     inputSchema: {
       type: "object",
       properties: {
         prompt: {
           type: "string",
-          description: "发给 Gemini 的完整问题或分析指令"
+          description: "发给 Gemini 的完整问题或深度分析指令"
         },
         files: {
           type: "array",
@@ -29,7 +29,7 @@ const TOOLS = [
         },
         account: {
           type: "string",
-          description: "可选：指定账号槽位 ID、昵称或已识别邮箱；留空使用当前激活账号"
+          description: "可选：指定账号槽位 ID、昵称或已识别邮箱；留空使用当前激活账号（单账号也支持多标签页并发）"
         },
         chatUrl: {
           type: "string",
@@ -38,11 +38,21 @@ const TOOLS = [
         mode: {
           type: "string",
           enum: ["default", "deep_research"],
-          description: "模式：default（默认联网/文件分析）或 deep_research（深度研究，自动等待并确认研究计划）"
+          description: "工具模式：default（默认）或 deep_research（深度研究，自动等待并确认研究计划）"
+        },
+        workMode: {
+          type: "string",
+          enum: ["task", "chat"],
+          description: "可选：Gemini 页面工作模式：task（任务，无思考等级选项）或 chat（对话，支持思考等级档位）；留空沿用引擎设置默认值（默认 task）"
         },
         modelHint: {
           type: "string",
-          description: "可选：期望切换的模型关键词（如 Pro、Thinking、Flash），未匹配时自动沿用页面默认模型"
+          description: "可选：目标模型档位（Neon / Hydrogen / Carbon[仅 Ultra] / auto）；留空自动使用配置的默认档位（默认 Neon）"
+        },
+        thinkingLevel: {
+          type: "string",
+          enum: ["低", "中", "高"],
+          description: "可选：仅在 workMode='chat'（对话模式）下生效的思考等级档位（低/中/高）；任务模式无此选项"
         },
         timeoutSec: {
           type: "number",
@@ -134,7 +144,7 @@ const TOOLS = [
   {
     name: "lens_batch_ask",
     description:
-      "多账号并行派发调研任务（默认关闭，需用户在苍蓝星瞳「引擎设置」中手动开启后方可执行）：可将最多 6 条独立提问按不同 Google 账号槽位并发派发给 Gemini 并汇总 Markdown 结论。",
+      "并行多会话派发高智能分析/调研任务（默认在当前激活的单账号下开启多个独立后台标签页真并行，无需多账号，用完自动关闭临时标签页）：最多一次并发 6 条独立提问，默认均采用任务档位 Neon，适合复杂重任务拆解多视角与主脑并行分析并汇总 Markdown 结论。",
     inputSchema: {
       type: "object",
       properties: {
@@ -144,14 +154,20 @@ const TOOLS = [
           items: {
             type: "object",
             properties: {
-              prompt: { type: "string", description: "提问或分析指令" },
-              account: { type: "string", description: "可选：指定账号槽位；留空按就绪账号池轮询分配" },
+              prompt: { type: "string", description: "提问或深度分析指令" },
+              account: { type: "string", description: "可选：指定账号槽位；留空默认在当前激活账号的独立标签页中并行执行" },
               files: { type: "array", items: { type: "string" }, description: "可选：本机文件绝对路径数组" },
               mode: { type: "string", enum: ["default", "deep_research"] },
-              modelHint: { type: "string" }
+              workMode: { type: "string", enum: ["task", "chat"], description: "可选：task（任务）或 chat（对话）" },
+              modelHint: { type: "string", description: "可选：模型档位（Neon / Hydrogen / Carbon[仅 Ultra]）；留空默认 Neon" },
+              thinkingLevel: { type: "string", enum: ["低", "中", "高"], description: "可选：仅 chat 模式有效" }
             },
             required: ["prompt"]
           }
+        },
+        multiAccount: {
+          type: "boolean",
+          description: "可选：是否按多个就绪账号槽位轮询分发；默认 false（优先单账号多标签页并行，省内存不额外开浏览器）"
         }
       },
       required: ["tasks"]
@@ -178,7 +194,9 @@ async function handleToolCall(name, args = {}) {
         account: args.account || "",
         chatUrl: args.chatUrl || "",
         mode: args.mode || "default",
+        workMode: args.workMode || "",
         modelHint: args.modelHint || "",
+        thinkingLevel: args.thinkingLevel || "",
         timeoutSec: args.timeoutSec || 0
       });
       return okResult(res);
@@ -248,7 +266,9 @@ async function handleToolCall(name, args = {}) {
       return okResult({ ok: true, stopped });
     }
     case "lens_batch_ask": {
-      const res = await driver.batchAsk(args.tasks || []);
+      const res = await driver.batchAsk(args.tasks || [], {
+        multiAccount: Boolean(args.multiAccount)
+      });
       return okResult(res);
     }
     default:
@@ -269,7 +289,7 @@ async function handleMessage(msg) {
           result: {
             protocolVersion: params?.protocolVersion || PROTOCOL_VERSION,
             capabilities: { tools: {} },
-            serverInfo: { name: "azure-lens", version: "0.1.0" }
+            serverInfo: { name: "azure-lens", version: "0.2.0" }
           }
         });
         return;

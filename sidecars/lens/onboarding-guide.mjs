@@ -1,7 +1,7 @@
 export const LENS_ONBOARDING_GUIDE = {
   version: "1",
   icon: "🔭",
-  title: "欢迎使用苍蓝星瞳 (v0.1.0 Beta)",
+  title: "欢迎使用苍蓝星瞳 (v0.2.0 Beta)",
   subtitle: "1 分钟掌握 1:1 原生 Gemini 侧栏、多账号物理隔离、内部弹窗工作区与 MCP 副脑派单（随时可点顶栏「? 指南」重看）",
   steps: [
     {
@@ -32,7 +32,7 @@ export const LENS_ONBOARDING_GUIDE = {
           text: "关闭可见浏览器窗口后，下次发消息或点同步会自动在后台隐形恢复连接，零弹窗打扰。"
         }
       ],
-      tip: "当前为 v0.1.0 测试版，欢迎按需体验全部原生交互与宽窄屏自适应布局。"
+      tip: "当前为 v0.2.0 测试版，欢迎按需体验全部原生交互与宽窄屏自适应布局。"
     },
     {
       icon: "🧩",

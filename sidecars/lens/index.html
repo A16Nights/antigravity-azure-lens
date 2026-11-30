@@ -6,6 +6,7 @@
   <title>苍蓝星瞳 · Azure Lens</title>
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/gemini-theme.css" />
+  <link rel="stylesheet" href="/monitor.css" />
 </head>
 <body>
   <div class="app">
@@ -20,15 +21,15 @@
         <button id="btnRefresh" class="btn btn-sm btn-icon" title="刷新槽位与状态">↻</button>
         <button id="btnStopAll" class="btn btn-sm" title="关闭全部托管浏览器释放内存">休眠全部</button>
         <button id="btnThemeToggle" class="btn btn-sm btn-icon" title="切换明暗主题">🌙</button>
-        <button id="agy-upd-btn" type="button" class="btn btn-sm ver-pill" title="苍蓝星瞳 v0.1.0 (Beta 测试版)">v0.1.0</button>
+        <button id="agy-upd-btn" type="button" class="btn btn-sm ver-pill" title="苍蓝星瞳 v0.2.0 (Beta 测试版)">v0.2.0</button>
       </div>
     </header>
 
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="chat">Gemini 对话</button>
+      <button class="tab" data-tab="history">执行监控</button>
       <button class="tab" data-tab="accounts">账号槽位</button>
       <button class="tab" data-tab="bench">副脑派单</button>
-      <button class="tab" data-tab="history">派单历史</button>
       <button class="tab" data-tab="settings">引擎设置</button>
     </nav>
 
@@ -402,15 +403,38 @@
             <select id="benchAccount" class="ctrl"></select>
           </div>
           <div class="form-row">
-            <label>运行模式</label>
-            <select id="benchMode" class="ctrl">
-              <option value="default">普通联网 / 文件分析</option>
-              <option value="deep_research">Deep Research 深度研究</option>
+            <label>工作模式（对话 / 任务）</label>
+            <select id="benchWorkMode" class="ctrl">
+              <option value="">沿用引擎默认</option>
+              <option value="task">任务（专注执行，无思考等级）</option>
+              <option value="chat">对话（支持思考等级档位）</option>
             </select>
           </div>
           <div class="form-row">
-            <label>模型关键词（可选）</label>
-            <input id="benchModelHint" type="text" placeholder="如 Pro / Thinking / Flash / Neon，留空沿用默认" />
+            <label>模型档位</label>
+            <select id="benchModelHint" class="ctrl">
+              <option value="">沿用引擎默认</option>
+              <option value="Neon">4 Neon · 更深入的分析</option>
+              <option value="Hydrogen">4 Hydrogen · 日常帮助</option>
+              <option value="Carbon">4 Carbon · 代码和复杂工作（仅 Ultra 解锁）</option>
+              <option value="auto">自动（仅对话模式）</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>思考等级（仅对话模式有效）</label>
+            <select id="benchThinkingLevel" class="ctrl">
+              <option value="">沿用默认</option>
+              <option value="低">低 · 快速、高效</option>
+              <option value="中">中 · 深度适中</option>
+              <option value="高">高 · 超级详尽</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>Deep Research</label>
+            <select id="benchMode" class="ctrl">
+              <option value="default">关闭（常规派单）</option>
+              <option value="deep_research">开启 Deep Research 深度研究</option>
+            </select>
           </div>
           <div class="form-row">
             <label>续聊链接（可选）</label>
@@ -436,17 +460,33 @@
       </div>
     </section>
 
-    <!-- 4. 派单历史页 -->
+    <!-- 4. 执行监控页（实时并发进度 + 完整阶段轨迹与结论展开） -->
     <section id="tab-history" class="panel hidden">
       <div class="card">
-        <div class="card-head">
-          <div>
-            <h3>最近派单记录</h3>
-            <p class="muted">保留最近 120 条记录，支持一键在侧栏原生对话中打开继续聊或带入试跑台。</p>
+        <div class="mon-toolbar">
+          <div class="mon-toolbar-left">
+            <h3>执行监控</h3>
+            <p class="muted" style="margin:0;">实时追踪每次星瞳副脑派单的模型档位、标签页并行隔离、执行阶段轨迹与完整 Markdown 结论，点击卡片展开详情。</p>
           </div>
-          <button id="btnClearHistory" class="btn btn-sm">清空历史</button>
+          <div class="mon-toolbar-actions">
+            <button id="btnOnlyRunning" type="button" class="btn btn-sm">仅看运行中</button>
+            <button id="btnRefreshMonitor" type="button" class="btn btn-sm">刷新记录</button>
+            <button id="btnClearHistory" type="button" class="btn btn-sm danger">清空历史</button>
+          </div>
         </div>
-        <div id="historyList" class="history-list"></div>
+        <div id="activeRunsSection" class="live-section"></div>
+        <div class="mon-filter-bar">
+          <div id="monitorStats" class="mon-stats"></div>
+          <div class="mon-search">
+            <select id="monStatusFilter" aria-label="按状态筛选">
+              <option value="all">全部状态</option>
+              <option value="ok">仅看成功</option>
+              <option value="err">仅看异常</option>
+            </select>
+            <input id="monSearchInput" type="search" placeholder="搜索指令 / 模型 / 账号 / 结论..." />
+          </div>
+        </div>
+        <div id="historyList" class="mon-run-list"></div>
       </div>
     </section>
 
@@ -466,6 +506,40 @@
           <label>全局默认代理（可选）</label>
           <input id="cfgDefaultProxy" type="text" placeholder="留空走系统代理，如 http://127.0.0.1:7890" />
         </div>
+        <div class="form-grid">
+          <div class="form-row">
+            <label>默认工作模式（对话 / 任务）</label>
+            <select id="cfgDefaultWorkMode" class="ctrl">
+              <option value="task">任务模式（无思考等级档位，专注深度执行）</option>
+              <option value="chat">对话模式（支持额外选择思考等级档位）</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>默认模型档位（MCP 与试跑台留空时自动切换）</label>
+            <select id="cfgDefaultModel" class="ctrl">
+              <option value="Neon">4 Neon · 更深入的分析（推荐）</option>
+              <option value="Hydrogen">4 Hydrogen · 日常帮助</option>
+              <option value="Carbon">4 Carbon · 代码和复杂工作（仅 Ultra 解锁，Pro 及以下锁定）</option>
+              <option value="auto">自动 · 根据需求调整回答（仅对话模式）</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-row">
+            <label>对话模式默认思考等级 <span id="cfgThinkingHint" class="muted" style="font-weight:400;"></span></label>
+            <select id="cfgDefaultThinking" class="ctrl">
+              <option value="">沿用页面当前默认</option>
+              <option value="低">低 · 快速、高效</option>
+              <option value="中">中 · 深度适中</option>
+              <option value="高">高 · 超级详尽</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>单账号最大并行会话数（1~6，独立后台标签页）</label>
+            <input id="cfgMaxConcurrency" type="number" min="1" max="6" value="4" />
+          </div>
+        </div>
+        <p id="cfgModelNote" class="muted" style="margin:-4px 0 10px;font-size:11.5px;"></p>
         <div class="form-grid">
           <div class="form-row">
             <label>普通任务超时（秒）</label>
@@ -496,7 +570,10 @@
           <label><input id="cfgFailover" type="checkbox" /> 限流/异常自动切号重试：<code>lens_ask</code> 触发限流或异常时自动切换到下一个已就绪备用账号重试（默认关闭）</label>
         </div>
         <div class="check-row">
-          <label><input id="cfgParallel" type="checkbox" /> 允许 MCP 多账号并行派发（<code>lens_batch_ask</code> 同时调度多个独立账号槽位并发调研，默认关闭）</label>
+          <label><input id="cfgParallel" type="checkbox" checked /> 允许并行多会话派发（<code>lens_batch_ask</code> / 并发 <code>lens_ask</code> 自动在单账号下开启多个独立后台标签页并行分析，用完即关，默认开启）</label>
+        </div>
+        <div class="check-row">
+          <label><input id="cfgPerTurnReinforce" type="checkbox" checked /> 外接自定义模型每轮轻量提醒（PreInvocation 自动提示深度分析可并行调用星瞳 Neon 副脑，原生模型自动跳过）</label>
         </div>
         <div class="form-actions">
           <button id="btnSaveSettings" class="btn primary btn-sm">保存设置</button>
@@ -512,6 +589,7 @@
   <script src="/gem-modal.js"></script>
   <script src="/gem-sidebar.js"></script>
   <script src="/chat-view.js"></script>
+  <script src="/monitor-view.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
