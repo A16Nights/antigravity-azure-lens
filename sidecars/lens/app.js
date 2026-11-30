@@ -386,10 +386,135 @@
   }
 
   function renderAll() {
+    syncVersionBadge();
     renderAccounts();
     renderHistory();
     renderSettings();
   }
+
+  let latestUpdateInfo = null;
+
+  function syncVersionBadge() {
+    const btn = $("agy-upd-btn");
+    if (!btn) return;
+    const ver = state?.version || "0.2.0";
+    const hasUpd = Boolean(latestUpdateInfo?.hasUpdate);
+    btn.textContent = hasUpd ? `v${ver} ↑` : `v${ver}`;
+    btn.classList.toggle("has-update", hasUpd);
+    btn.title = hasUpd
+      ? `发现新版本 v${latestUpdateInfo.latestVersion}（点击查看并更新）`
+      : `苍蓝星瞳 v${ver}（点击检查更新）`;
+  }
+
+  function positionVersionPopover() {
+    const pop = $("versionPopover");
+    const btn = $("agy-upd-btn");
+    if (!pop || !btn || pop.classList.contains("hidden")) return;
+    const rect = btn.getBoundingClientRect();
+    const popW = pop.offsetWidth || 320;
+    const left = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.right - popW));
+    const top = Math.min(window.innerHeight - 160, rect.bottom + 8);
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+  }
+
+  function closeVersionPopover() {
+    $("versionPopover")?.classList.add("hidden");
+  }
+
+  function renderVersionPopover(checking = false) {
+    const pop = $("versionPopover");
+    if (!pop) return;
+    const curVer = state?.version || latestUpdateInfo?.currentVersion || "0.2.0";
+    const info = latestUpdateInfo;
+    const latestVer = info?.ok ? `v${info.latestVersion}` : (checking ? "检查中..." : "-");
+    const statusColor = info?.hasUpdate ? "#fbbf24" : (info?.ok ? "#4ade80" : "var(--text-muted)");
+    const statusText = checking
+      ? "正在连接 GitHub 检查最新版本..."
+      : info?.ok
+        ? (info.message || (info.hasUpdate ? `发现新版本 v${info.latestVersion}` : `当前已是最新版本 v${curVer}`))
+        : (info?.error ? `检查失败：${info.error}` : "点击下方按钮检查 GitHub 最新版本");
+    const releaseUrl = info?.releaseUrl || "https://github.com/A16Nights/antigravity-azure-lens/releases";
+
+    pop.innerHTML = `
+      <div class="ver-pop-head">
+        <span class="ver-pop-title">苍蓝星瞳 · 版本更新</span>
+        <button type="button" class="btn btn-sm" id="btnCloseVerPop" style="padding:2px 7px;">✕</button>
+      </div>
+      <div class="ver-pop-grid">
+        <div class="ver-pop-box">
+          <div class="ver-pop-k">当前安装版本</div>
+          <div class="ver-pop-v">v${esc(curVer)}</div>
+        </div>
+        <div class="ver-pop-box">
+          <div class="ver-pop-k">GitHub 最新版</div>
+          <div class="ver-pop-v">${esc(latestVer)}</div>
+        </div>
+      </div>
+      <div class="ver-pop-status" style="color:${statusColor};">${esc(statusText)}</div>
+      <div class="ver-pop-actions">
+        <button type="button" class="btn btn-sm" id="btnOpenReleaseUrl" data-url="${esc(releaseUrl)}">前往 Release ↗</button>
+        <button type="button" class="btn primary btn-sm" id="btnRecheckUpd" ${checking ? "disabled" : ""}>${checking ? "检查中..." : "↻ 检查更新"}</button>
+      </div>
+    `;
+    pop.querySelector("#btnCloseVerPop")?.addEventListener("click", closeVersionPopover);
+    pop.querySelector("#btnRecheckUpd")?.addEventListener("click", () => runCheckUpdate(true, true));
+    pop.querySelector("#btnOpenReleaseUrl")?.addEventListener("click", async (ev) => {
+      const url = ev.currentTarget.dataset.url;
+      try {
+        await api("/api/open-url", { method: "POST", body: { url } });
+        showToast("已在默认浏览器打开 Release 页面");
+      } catch {
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+    });
+    requestAnimationFrame(positionVersionPopover);
+  }
+
+  async function runCheckUpdate(force = false, showPopover = false) {
+    if (showPopover) {
+      $("versionPopover")?.classList.remove("hidden");
+      renderVersionPopover(true);
+    }
+    try {
+      latestUpdateInfo = await api(`/api/check-update${force ? "?force=1" : ""}`);
+      syncVersionBadge();
+      if (showPopover) {
+        renderVersionPopover(false);
+        if (latestUpdateInfo.ok) {
+          showToast(latestUpdateInfo.message || `当前版本 v${latestUpdateInfo.currentVersion}`);
+        }
+      }
+    } catch (e) {
+      latestUpdateInfo = { ok: false, error: e?.message || "检查失败", currentVersion: state?.version || "0.2.0" };
+      if (showPopover) renderVersionPopover(false);
+    }
+  }
+
+  $("agy-upd-btn")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    const pop = $("versionPopover");
+    if (!pop) return;
+    const isOpen = !pop.classList.contains("hidden");
+    if (isOpen) {
+      closeVersionPopover();
+      return;
+    }
+    runCheckUpdate(true, true);
+  });
+
+  document.addEventListener("click", (ev) => {
+    const pop = $("versionPopover");
+    const btn = $("agy-upd-btn");
+    if (!pop || pop.classList.contains("hidden")) return;
+    if (pop.contains(ev.target) || (btn && btn.contains(ev.target))) return;
+    closeVersionPopover();
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") closeVersionPopover();
+  });
+  window.addEventListener("resize", positionVersionPopover);
+  setTimeout(() => runCheckUpdate(false, false), 2200);
 
   async function refreshState() {
     state = await api("/api/state");

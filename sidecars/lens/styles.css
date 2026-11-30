@@ -600,3 +600,48 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .quota-bar-fill.danger { background: linear-gradient(90deg, #f43f5e, #fb7185); }
 .quota-reset { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .slot-quota-empty { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--text-muted); }
+
+/* 顶栏版本与更新检查弹出卡片 */
+.ver-pill.has-update {
+  border-color: rgba(251, 191, 36, 0.7) !important;
+  color: #fde68a !important;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.18);
+}
+:root[data-theme="light"] .ver-pill.has-update {
+  color: #b45309 !important;
+}
+.ver-popover {
+  position: fixed;
+  z-index: 260;
+  width: min(330px, calc(100vw - 24px));
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--neko-card, rgba(15, 23, 42, 0.94));
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-size: 12px;
+}
+.ver-popover.hidden { display: none !important; }
+.ver-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ver-pop-title { font-weight: 700; font-size: 13px; color: var(--neko-text, var(--text)); }
+.ver-pop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ver-pop-box {
+  padding: 7px 9px; border-radius: 9px;
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+.ver-pop-k { font-size: 10.5px; color: var(--text-muted); }
+.ver-pop-v { font-size: 13.5px; font-weight: 700; margin-top: 2px; color: #38bdf8; }
+:root[data-theme="light"] .ver-pop-v { color: #0284c7; }
+.ver-pop-status {
+  padding: 7px 9px; border-radius: 9px;
+  background: rgba(148, 163, 184, 0.07);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  line-height: 1.5;
+}
+.ver-pop-actions { display: flex; align-items: center; justify-content: flex-end; gap: 7px; flex-wrap: wrap; }

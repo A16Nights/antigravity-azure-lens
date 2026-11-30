@@ -8,6 +8,7 @@ import { LensStore } from "../../lib/lens-store.mjs";
 import { BrowserManager, detectInstalledBrowsers } from "../../lib/browser-manager.mjs";
 import { GeminiDriver } from "../../lib/gemini-driver.mjs";
 import { ChatBridge } from "../../lib/chat-bridge.mjs";
+import { checkGithubUpdate, readPluginVersion } from "../../lib/update-checker.mjs";
 import {
   isLeftSidebarEnabled,
   setLeftSidebarEnabled,
@@ -22,11 +23,13 @@ import { handleAzureOnboardingHttp, injectAzureOnboarding } from "../../lib/azur
 import { LENS_ONBOARDING_GUIDE } from "./onboarding-guide.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PLUGIN_ROOT = path.resolve(__dirname, "..", "..");
 const HTML_PATH = path.join(__dirname, "index.html");
 const CSS_PATH = path.join(__dirname, "styles.css");
 const JS_PATH = path.join(__dirname, "app.js");
 const CHAT_JS_PATH = path.join(__dirname, "chat-view.js");
 const PLUGIN_ID = "azure-lens";
+const GITHUB_REPO = "A16Nights/antigravity-azure-lens";
 
 const store = new LensStore();
 store.ensureInitialized();
@@ -181,7 +184,7 @@ async function buildFullState() {
   }
   return {
     ok: true,
-    version: "0.2.0",
+    version: readPluginVersion(PLUGIN_ROOT),
     dataDir: store.dataDir,
     config: cfg,
     accounts,
@@ -285,6 +288,13 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "GET" && pathname === "/api/check-update") {
+      const force = urlObj.searchParams.get("force") === "1";
+      const upd = await checkGithubUpdate({ pluginRoot: PLUGIN_ROOT, repo: GITHUB_REPO, force });
+      sendJson(res, 200, upd);
+      return;
+    }
+
     if (req.method === "GET" && pathname === "/api/chat/state") {
       const out = await chatBridge.getState(urlObj.searchParams.get("account") || "", {
         autoLaunch: urlObj.searchParams.get("autoLaunch") === "1"
@@ -329,6 +339,22 @@ const server = http.createServer(async (req, res) => {
         const url = getWebUrl();
         const opened = openLocalUrlInBrowser(url);
         sendJson(res, 200, { ok: opened.ok, url, error: opened.error || null });
+        return;
+      }
+
+      if (pathname === "/api/open-url") {
+        const rawUrl = String(body.url || "").trim();
+        let parsed;
+        try { parsed = new URL(rawUrl); } catch {
+          sendJson(res, 400, { ok: false, error: "链接格式不正确" });
+          return;
+        }
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          sendJson(res, 400, { ok: false, error: "仅允许打开 http/https 链接" });
+          return;
+        }
+        const opened = openLocalUrlInBrowser(parsed.href);
+        sendJson(res, 200, { ok: opened.ok, url: parsed.href, error: opened.error || null });
         return;
       }
 
