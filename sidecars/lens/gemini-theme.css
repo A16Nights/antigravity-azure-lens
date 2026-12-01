@@ -288,6 +288,10 @@
   background: rgba(15, 16, 36, 0.48);
   border-color: rgba(168, 199, 250, 0.22);
 }
+[data-theme="light"] .gm-workspace.gm-task-mode .gm-mode-seg {
+  background: rgba(241, 245, 249, 0.92);
+  border-color: rgba(99, 102, 241, 0.24);
+}
 .gm-workspace.gm-task-mode .gm-mode-seg-btn.active {
   background: rgba(74, 78, 114, 0.72) !important;
   border-color: rgba(168, 199, 250, 0.48) !important;
