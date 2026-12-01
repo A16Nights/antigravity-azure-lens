@@ -568,8 +568,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .result-meta { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 10px; }
 .answer-pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: "Cascadia Code", Consolas, monospace; font-size: 12px; max-height: 420px; overflow: auto; }
 .toast {
-  position: fixed; right: 16px; bottom: 16px; z-index: 120;
-  padding: 8px 14px; border-radius: 10px;
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 120;
+  max-width: calc(100vw - 32px); text-align: center;
+  padding: 8px 16px; border-radius: 10px;
   background: var(--neko-grad, linear-gradient(135deg, #2563eb, #7c3aed));
   color: #ffffff; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }

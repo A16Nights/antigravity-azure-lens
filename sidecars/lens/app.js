@@ -858,7 +858,6 @@
     syncDependentSettingsUi();
     syncAppModeButton(payload.appWindowMode);
     syncAvoidWidgetUi(payload.avoidRightWidget, payload.avoidRightOffsetPx);
-    const hint = $("cfgAutoSaveHint");
     try {
       const r = await api("/api/settings", { method: "POST", body: payload });
       if (state && r?.config) state.config = r.config;
@@ -866,13 +865,9 @@
       syncBenchWorkModeUi();
       syncAppModeButton(cfg.appWindowMode);
       syncAvoidWidgetUi(cfg.avoidRightWidget, cfg.avoidRightOffsetPx);
-      if (hint) {
-        const nowStr = new Date().toLocaleTimeString("zh-CN", { hour12: false });
-        hint.textContent = `✓ 已自动保存（${nowStr}）· 所有设置修改后即时生效`;
-      }
+      showToast("设置已生效");
     } catch (e) {
-      if (hint) hint.textContent = `⚠ 自动保存失败：${e.message || e}`;
-      showToast(e.message);
+      showToast(e.message || "保存失败");
     }
   }
 
