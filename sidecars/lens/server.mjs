@@ -17,7 +17,7 @@ import {
   refreshAntigravityMcpServers,
   injectSidebarToggleWidget
 } from "../../lib/sidebar-nav.mjs";
-import { handleAzureThemeHttp, openLocalUrlInBrowser } from "../../lib/azure-theme.mjs";
+import { handleAzureThemeHttp, openLocalUrlInBrowser, openExternalUrlInBrowser } from "../../lib/azure-theme.mjs";
 import { injectAzureUiKit } from "../../lib/azure-ui-kit.mjs";
 import { handleAzureOnboardingHttp, injectAzureOnboarding } from "../../lib/azure-onboarding.mjs";
 import { LENS_ONBOARDING_GUIDE } from "./onboarding-guide.mjs";
@@ -353,8 +353,8 @@ const server = http.createServer(async (req, res) => {
           sendJson(res, 400, { ok: false, error: "仅允许打开 http/https 链接" });
           return;
         }
-        const opened = openLocalUrlInBrowser(parsed.href);
-        sendJson(res, 200, { ok: opened.ok, url: parsed.href, error: opened.error || null });
+        const opened = openExternalUrlInBrowser(parsed.href);
+        sendJson(res, opened.ok ? 200 : 400, { ok: opened.ok, url: parsed.href, error: opened.error || null });
         return;
       }
 
