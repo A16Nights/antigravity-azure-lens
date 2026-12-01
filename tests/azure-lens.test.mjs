@@ -119,7 +119,7 @@ test("mcp-server.mjs stdio JSON-RPC 握手与工具列表/调用", async () => {
     sendReq({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
     const r2 = await waitReply(2);
     const names = r2.result.tools.map((t) => t.name);
-    assert.deepEqual(names, ["lens_ask", "lens_accounts", "lens_open_login", "lens_history", "lens_stop_browser", "lens_batch_ask"]);
+    assert.deepEqual(names, ["lens_ask", "lens_doctor", "lens_accounts", "lens_open_login", "lens_history", "lens_stop_browser", "lens_batch_ask"]);
 
     sendReq({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "lens_accounts", arguments: { action: "add", label: "二号机" } } });
     const r3 = await waitReply(3);

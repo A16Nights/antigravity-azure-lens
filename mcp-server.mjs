@@ -3,6 +3,8 @@ import readline from "node:readline";
 import { LensStore } from "./lib/lens-store.mjs";
 import { BrowserManager } from "./lib/browser-manager.mjs";
 import { GeminiDriver } from "./lib/gemini-driver.mjs";
+import { SELECTORS, SELECTORS_VERSION, buildSelectorDoctorExpr } from "./lib/selectors.mjs";
+import { CdpClient } from "./lib/cdp-client.mjs";
 
 const PROTOCOL_VERSION = "2024-11-05";
 const store = new LensStore();
@@ -61,6 +63,11 @@ const TOOLS = [
       },
       required: ["prompt"]
     }
+  },
+  {
+    name: "lens_doctor",
+    description: "苍蓝星瞳健康自检：返回当前统一 DOM 选择器注册表版本、账号槽位数量与缓存状态，用于快速排查页面改版或连接异常。",
+    inputSchema: { type: "object", properties: {} }
   },
   {
     name: "lens_accounts",
@@ -200,6 +207,45 @@ async function handleToolCall(name, args = {}) {
         timeoutSec: args.timeoutSec || 0
       });
       return okResult(res);
+    }
+    case "lens_doctor": {
+      const cfg = store.getConfig();
+      const acc = store.resolveAccount(args.account || "");
+      let browserRunning = false;
+      let liveDomReport = null;
+      if (acc?.port) {
+        try {
+          const targets = await browser.listTargets(acc.port, 1200);
+          const pageTarget = Array.isArray(targets)
+            ? targets.find((t) => t?.type === "page" && t?.webSocketDebuggerUrl && /gemini\.google\.com/i.test(String(t.url || "")))
+            : null;
+          if (pageTarget) {
+            browserRunning = true;
+            const cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
+            try {
+              await cdp.connect();
+              await cdp.send("Runtime.enable");
+              liveDomReport = await cdp.evaluate(buildSelectorDoctorExpr()).catch(() => null);
+            } finally {
+              try { cdp.close(); } catch {}
+            }
+          }
+        } catch {}
+      }
+      return {
+        content: [{
+          type: "text",
+          text: JSON.stringify({
+            ok: true,
+            selectorsVersion: SELECTORS_VERSION,
+            selectorKeys: Object.keys(SELECTORS),
+            accountsCount: Array.isArray(cfg.accounts) ? cfg.accounts.length : 0,
+            activeAccountId: cfg.activeAccountId || "",
+            browserRunning,
+            ...(liveDomReport ? { liveDomReport } : {})
+          }, null, 2)
+        }]
+      };
     }
     case "lens_accounts": {
       const action = args.action || "list";
