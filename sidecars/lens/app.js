@@ -821,10 +821,39 @@
     if (inpConc) inpConc.disabled = !parallelOn;
   }
 
+  let _avoidOffsetTimer = null;
+  async function persistAvoidWidgetFromSettings() {
+    const on = Boolean($("cfgAvoidWidget")?.checked);
+    const px = Math.max(80, Math.min(420, Number($("cfgAvoidOffset")?.value) || 185));
+    syncDependentSettingsUi();
+    syncAvoidWidgetUi(on, px);
+    try {
+      const r = await api("/api/settings", {
+        method: "POST",
+        body: { avoidRightWidget: on, avoidRightOffsetPx: px }
+      });
+      if (state && r?.config) state.config = r.config;
+      syncAvoidWidgetUi(r?.config?.avoidRightWidget ?? on, r?.config?.avoidRightOffsetPx ?? px);
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
   $("cfgLockWorkMode")?.addEventListener("change", syncWorkModeSettingUi);
   $("cfgDefaultWorkMode")?.addEventListener("change", syncWorkModeSettingUi);
   $("cfgDefaultModel")?.addEventListener("change", syncWorkModeSettingUi);
-  $("cfgAvoidWidget")?.addEventListener("change", syncDependentSettingsUi);
+  $("cfgAvoidWidget")?.addEventListener("change", persistAvoidWidgetFromSettings);
+  $("cfgAvoidOffset")?.addEventListener("input", () => {
+    const on = Boolean($("cfgAvoidWidget")?.checked);
+    const px = Math.max(80, Math.min(420, Number($("cfgAvoidOffset")?.value) || 185));
+    syncAvoidWidgetUi(on, px);
+    if (_avoidOffsetTimer) clearTimeout(_avoidOffsetTimer);
+    _avoidOffsetTimer = setTimeout(() => { persistAvoidWidgetFromSettings(); }, 250);
+  });
+  $("cfgAvoidOffset")?.addEventListener("change", () => {
+    if (_avoidOffsetTimer) clearTimeout(_avoidOffsetTimer);
+    persistAvoidWidgetFromSettings();
+  });
   $("cfgParallel")?.addEventListener("change", syncDependentSettingsUi);
   $("benchWorkMode")?.addEventListener("change", syncBenchWorkModeUi);
   $("benchAccount")?.addEventListener("change", syncBenchWorkModeUi);
