@@ -453,3 +453,11 @@ test("执行监控跨进程 activeRuns 生命周期与富轨迹历史记录/单�
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("Wave1 P0: assertSafeUploadPath blocks sensitive credential paths", async () => {
+  const { assertSafeUploadPath } = await import("../lib/gemini-driver.mjs");
+  assert.throws(() => assertSafeUploadPath("/home/user/.ssh/id_rsa"), /安全防护/);
+  assert.throws(() => assertSafeUploadPath("C:\\Users\\dev\\proj\\.env.local"), /安全防护/);
+  assert.throws(() => assertSafeUploadPath("/home/user/.gemini/azure-orbit/providers.json"), /安全防护/);
+  assert.doesNotThrow(() => assertSafeUploadPath("/home/user/project/README.md"));
+});
