@@ -21,7 +21,7 @@
         <button id="btnRefresh" class="btn btn-sm btn-icon" title="刷新槽位与状态">↻</button>
         <button id="btnStopAll" class="btn btn-sm" title="关闭全部托管浏览器释放内存">休眠全部</button>
         <button id="btnThemeToggle" class="btn btn-sm btn-icon" title="切换明暗主题">🌙</button>
-        <button id="agy-upd-btn" type="button" class="btn btn-sm ver-pill" title="苍蓝星瞳 v1.0.1">v1.0.1</button>
+        <button id="agy-upd-btn" type="button" class="btn btn-sm ver-pill" title="苍蓝星瞳 v1.0.2">v1.0.2</button>
       </div>
     </header>
 
@@ -586,9 +586,9 @@
         <div class="check-row">
           <label><input id="cfgPerTurnReinforce" type="checkbox" checked /> 外接自定义模型每轮轻量提醒（PreInvocation 自动提示深度分析可并行调用星瞳 Neon 副脑，原生模型自动跳过）</label>
         </div>
-        <div class="form-actions">
-          <button id="btnSaveSettings" class="btn primary btn-sm">保存设置</button>
-          <span id="dataDirLabel" class="muted"></span>
+        <div class="form-actions" style="flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;margin-top:14px;">
+          <div id="cfgAutoSaveHint" class="muted" style="font-size:12px;">✨ 所有设置修改后即时生效并自动保存，无需手动点击保存</div>
+          <span id="dataDirLabel" class="muted" style="font-size:11.5px;"></span>
         </div>
       </div>
     </section>

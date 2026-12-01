@@ -821,40 +821,91 @@
     if (inpConc) inpConc.disabled = !parallelOn;
   }
 
-  let _avoidOffsetTimer = null;
-  async function persistAvoidWidgetFromSettings() {
-    const on = Boolean($("cfgAvoidWidget")?.checked);
-    const px = Math.max(80, Math.min(420, Number($("cfgAvoidOffset")?.value) || 185));
+  let _autoSaveTimer = null;
+  function collectSettingsPayload() {
+    const lockWorkMode = Boolean($("cfgLockWorkMode")?.checked);
+    const workMode = $("cfgDefaultWorkMode").value === "chat" ? "chat" : "task";
+    const avoidRightWidget = Boolean($("cfgAvoidWidget")?.checked);
+    const avoidRightOffsetPx = Math.max(80, Math.min(420, Number($("cfgAvoidOffset")?.value) || 185));
+    return {
+      browserPath: $("cfgBrowserPath").value.trim(),
+      defaultProxy: $("cfgDefaultProxy").value.trim(),
+      lockWorkMode,
+      defaultWorkMode: workMode,
+      defaultModelHint: $("cfgDefaultModel").value.trim(),
+      defaultThinkingLevel: (!lockWorkMode || workMode === "chat") ? $("cfgDefaultThinking").value.trim() : "",
+      maxConcurrencyPerAccount: Math.max(1, Math.min(6, Number($("cfgMaxConcurrency").value) || 4)),
+      defaultTimeoutSec: Number($("cfgTimeout").value) || 180,
+      deepResearchTimeoutSec: Number($("cfgDrTimeout").value) || 600,
+      launchMinimized: $("cfgMinimized").checked,
+      autoStopPreviousAccount: $("cfgAutoStop").checked,
+      appWindowMode: $("cfgAppMode").checked,
+      avoidRightWidget,
+      avoidRightOffsetPx,
+      enableFailoverSwitch: $("cfgFailover").checked,
+      enableParallelBatch: $("cfgParallel").checked,
+      perTurnReinforce: $("cfgPerTurnReinforce").checked
+    };
+  }
+
+  async function autoSaveSettings() {
+    if (_autoSaveTimer) {
+      clearTimeout(_autoSaveTimer);
+      _autoSaveTimer = null;
+    }
+    const payload = collectSettingsPayload();
+    syncWorkModeSettingUi();
     syncDependentSettingsUi();
-    syncAvoidWidgetUi(on, px);
+    syncAppModeButton(payload.appWindowMode);
+    syncAvoidWidgetUi(payload.avoidRightWidget, payload.avoidRightOffsetPx);
+    const hint = $("cfgAutoSaveHint");
     try {
-      const r = await api("/api/settings", {
-        method: "POST",
-        body: { avoidRightWidget: on, avoidRightOffsetPx: px }
-      });
+      const r = await api("/api/settings", { method: "POST", body: payload });
       if (state && r?.config) state.config = r.config;
-      syncAvoidWidgetUi(r?.config?.avoidRightWidget ?? on, r?.config?.avoidRightOffsetPx ?? px);
+      const cfg = r?.config || payload;
+      syncBenchWorkModeUi();
+      syncAppModeButton(cfg.appWindowMode);
+      syncAvoidWidgetUi(cfg.avoidRightWidget, cfg.avoidRightOffsetPx);
+      if (hint) {
+        const nowStr = new Date().toLocaleTimeString("zh-CN", { hour12: false });
+        hint.textContent = `✓ 已自动保存（${nowStr}）· 所有设置修改后即时生效`;
+      }
     } catch (e) {
+      if (hint) hint.textContent = `⚠ 自动保存失败：${e.message || e}`;
       showToast(e.message);
     }
   }
 
-  $("cfgLockWorkMode")?.addEventListener("change", syncWorkModeSettingUi);
-  $("cfgDefaultWorkMode")?.addEventListener("change", syncWorkModeSettingUi);
-  $("cfgDefaultModel")?.addEventListener("change", syncWorkModeSettingUi);
-  $("cfgAvoidWidget")?.addEventListener("change", persistAvoidWidgetFromSettings);
-  $("cfgAvoidOffset")?.addEventListener("input", () => {
-    const on = Boolean($("cfgAvoidWidget")?.checked);
-    const px = Math.max(80, Math.min(420, Number($("cfgAvoidOffset")?.value) || 185));
-    syncAvoidWidgetUi(on, px);
-    if (_avoidOffsetTimer) clearTimeout(_avoidOffsetTimer);
-    _avoidOffsetTimer = setTimeout(() => { persistAvoidWidgetFromSettings(); }, 250);
-  });
-  $("cfgAvoidOffset")?.addEventListener("change", () => {
-    if (_avoidOffsetTimer) clearTimeout(_avoidOffsetTimer);
-    persistAvoidWidgetFromSettings();
-  });
-  $("cfgParallel")?.addEventListener("change", syncDependentSettingsUi);
+  function scheduleAutoSaveSettings(delayMs = 300) {
+    if (_autoSaveTimer) clearTimeout(_autoSaveTimer);
+    _autoSaveTimer = setTimeout(() => { autoSaveSettings(); }, delayMs);
+  }
+
+  // 所有下拉与勾选类设置：改动立即热切生效并自动保存
+  for (const id of [
+    "cfgLockWorkMode", "cfgDefaultWorkMode", "cfgDefaultModel", "cfgDefaultThinking",
+    "cfgMinimized", "cfgAutoStop", "cfgAppMode", "cfgAvoidWidget",
+    "cfgFailover", "cfgParallel", "cfgPerTurnReinforce"
+  ]) {
+    $(id)?.addEventListener("change", () => { autoSaveSettings(); });
+  }
+
+  // 所有文本与数字输入类设置：输入防抖自动保存，失焦/回车立即保存
+  for (const id of [
+    "cfgBrowserPath", "cfgDefaultProxy", "cfgMaxConcurrency",
+    "cfgTimeout", "cfgDrTimeout", "cfgAvoidOffset"
+  ]) {
+    $(id)?.addEventListener("input", () => {
+      if (id === "cfgAvoidOffset") {
+        const on = Boolean($("cfgAvoidWidget")?.checked);
+        const px = Math.max(80, Math.min(420, Number($("cfgAvoidOffset")?.value) || 185));
+        syncAvoidWidgetUi(on, px);
+      }
+      scheduleAutoSaveSettings(300);
+    });
+    $(id)?.addEventListener("change", () => { autoSaveSettings(); });
+  }
+
   $("benchWorkMode")?.addEventListener("change", syncBenchWorkModeUi);
   $("benchAccount")?.addEventListener("change", syncBenchWorkModeUi);
   $("btnBenchOpenAuth")?.addEventListener("click", async () => {
@@ -862,37 +913,6 @@
     try {
       const r = await api("/api/accounts/open-login", { method: "POST", body: { id } });
       showToast(r.message || "已打开原网页，请在「任务」模式发任意一句并点一次「继续」完成首次授权");
-    } catch (e) { showToast(e.message); }
-  });
-
-  $("btnSaveSettings").addEventListener("click", async () => {
-    try {
-      const lockWorkMode = Boolean($("cfgLockWorkMode")?.checked);
-      const workMode = $("cfgDefaultWorkMode").value === "chat" ? "chat" : "task";
-      await api("/api/settings", {
-        method: "POST",
-        body: {
-          browserPath: $("cfgBrowserPath").value.trim(),
-          defaultProxy: $("cfgDefaultProxy").value.trim(),
-          lockWorkMode,
-          defaultWorkMode: workMode,
-          defaultModelHint: $("cfgDefaultModel").value.trim(),
-          defaultThinkingLevel: (!lockWorkMode || workMode === "chat") ? $("cfgDefaultThinking").value.trim() : "",
-          maxConcurrencyPerAccount: Number($("cfgMaxConcurrency").value) || 4,
-          defaultTimeoutSec: Number($("cfgTimeout").value),
-          deepResearchTimeoutSec: Number($("cfgDrTimeout").value),
-          launchMinimized: $("cfgMinimized").checked,
-          autoStopPreviousAccount: $("cfgAutoStop").checked,
-          appWindowMode: $("cfgAppMode").checked,
-          avoidRightWidget: $("cfgAvoidWidget").checked,
-          avoidRightOffsetPx: Number($("cfgAvoidOffset").value) || 185,
-          enableFailoverSwitch: $("cfgFailover").checked,
-          enableParallelBatch: $("cfgParallel").checked,
-          perTurnReinforce: $("cfgPerTurnReinforce").checked
-        }
-      });
-      await refreshState();
-      showToast("设置已保存");
     } catch (e) { showToast(e.message); }
   });
 
