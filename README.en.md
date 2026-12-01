@@ -27,7 +27,7 @@
 </div>
 
 > [!WARNING]
-> **Notice**: Because Azure Lens bridges live Gemini web DOM structures across different Google accounts, **many features may not be fully implemented yet or may fail to work as expected**. If you run into bugs, broken buttons, layout issues, or missing capabilities, please open a [GitHub Issue](https://github.com/A16Nights/antigravity-azure-lens/issues) to report them!
+> **Notice**: Azure Lens's **primary purpose is using Gemini Web as a subagent (MCP sidekick)**; the 1:1 sidebar chat view is a secondary companion feature, so many sidebar features may not go through exhaustive testing. Combined with live Gemini web DOM changes across different Google accounts, **some features may be missing, incomplete, or temporarily unavailable**. If you run into bugs, broken buttons, layout issues, or missing capabilities, please open a [GitHub Issue](https://github.com/A16Nights/antigravity-azure-lens/issues) to report them!
 >
 > This plugin strictly respects Google authentication and security checks—**never bypassing login, 2FA, or CAPTCHA challenges**. Whenever sign-in or verification is required, it prompts you to complete it manually in a real visible browser window.
 

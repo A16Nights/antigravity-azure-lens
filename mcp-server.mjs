@@ -45,7 +45,7 @@ const TOOLS = [
         workMode: {
           type: "string",
           enum: ["task", "chat"],
-          description: "可选：Gemini 页面工作模式：task（任务，无思考等级选项）或 chat（对话，支持思考等级档位）；留空沿用引擎设置默认值（默认 task）"
+          description: "可选：Gemini 页面工作模式：chat（对话，适用于基础查资料、无后续步骤的一次性查询）或 task（任务，适用于长难推理、规划、代码分析与写代码等复杂任务）；设置未锁定模式时由调用方自主判断传入，留空则自动路由"
         },
         modelHint: {
           type: "string",
@@ -335,7 +335,7 @@ async function handleMessage(msg) {
           result: {
             protocolVersion: params?.protocolVersion || PROTOCOL_VERSION,
             capabilities: { tools: {} },
-            serverInfo: { name: "azure-lens", version: "1.0.0" }
+            serverInfo: { name: "azure-lens", version: "1.0.1" }
           }
         });
         return;

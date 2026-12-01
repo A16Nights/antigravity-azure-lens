@@ -461,3 +461,11 @@ test("Wave1 P0: assertSafeUploadPath blocks sensitive credential paths", async (
   assert.throws(() => assertSafeUploadPath("/home/user/.gemini/azure-orbit/providers.json"), /安全防护/);
   assert.doesNotThrow(() => assertSafeUploadPath("/home/user/project/README.md"));
 });
+
+test("v1.0.1: inferAutoWorkMode routes basic queries to chat and complex reasoning/code tasks to task", async () => {
+  const { inferAutoWorkMode } = await import("../lib/gemini-driver.mjs");
+  assert.equal(inferAutoWorkMode({ prompt: "Node.js 22 的 LTS 结束时间是什么时候？" }), "chat");
+  assert.equal(inferAutoWorkMode({ prompt: "帮我做一下这个微服务的架构规划和代码审查" }), "task");
+  assert.equal(inferAutoWorkMode({ prompt: "看下这个文件", files: ["/tmp/a.js"] }), "task");
+  assert.equal(inferAutoWorkMode({ prompt: "写一个深度调研", mode: "deep_research" }), "chat");
+});

@@ -21,7 +21,7 @@
         <button id="btnRefresh" class="btn btn-sm btn-icon" title="刷新槽位与状态">↻</button>
         <button id="btnStopAll" class="btn btn-sm" title="关闭全部托管浏览器释放内存">休眠全部</button>
         <button id="btnThemeToggle" class="btn btn-sm btn-icon" title="切换明暗主题">🌙</button>
-        <button id="agy-upd-btn" type="button" class="btn btn-sm ver-pill" title="苍蓝星瞳 v1.0.0">v1.0.0</button>
+        <button id="agy-upd-btn" type="button" class="btn btn-sm ver-pill" title="苍蓝星瞳 v1.0.1">v1.0.1</button>
       </div>
     </header>
 
@@ -511,12 +511,18 @@
           <label>全局默认代理（可选）</label>
           <input id="cfgDefaultProxy" type="text" placeholder="留空走系统代理，如 http://127.0.0.1:7890" />
         </div>
+        <div class="form-row" style="margin-bottom:8px;">
+          <label class="chk" style="font-weight:500;">
+            <input id="cfgLockWorkMode" type="checkbox" />
+            <span>限定仅使用「任务」或「对话」模式（未勾选时默认由 AI 自动判断）</span>
+          </label>
+        </div>
         <div class="form-grid">
-          <div class="form-row">
-            <label>默认工作模式（对话 / 任务）</label>
+          <div id="rowCfgWorkMode" class="form-row sub-dim">
+            <label>限定的工作模式（对话 / 任务）</label>
             <select id="cfgDefaultWorkMode" class="ctrl">
-              <option value="task">任务模式（无思考等级档位，专注深度执行）</option>
-              <option value="chat">对话模式（支持额外选择思考等级档位）</option>
+              <option value="task">仅使用任务模式（无思考等级档位，专注深度执行）</option>
+              <option value="chat">仅使用对话模式（支持额外选择思考等级档位）</option>
             </select>
           </div>
           <div class="form-row">

@@ -347,39 +347,52 @@
   }
 
   function syncWorkModeSettingUi() {
+    const lockChk = $("cfgLockWorkMode");
+    const wmRow = $("rowCfgWorkMode");
     const wmSel = $("cfgDefaultWorkMode");
     const modSel = $("cfgDefaultModel");
     const thkSel = $("cfgDefaultThinking");
     const thkHint = $("cfgThinkingHint");
     const note = $("cfgModelNote");
     if (!wmSel || !modSel || !thkSel) return;
-    const isTask = wmSel.value !== "chat";
-    thkSel.disabled = isTask;
+    const locked = Boolean(lockChk?.checked);
+    wmSel.disabled = !locked;
+    if (wmRow) {
+      wmRow.classList.toggle("is-disabled", !locked);
+      if (!locked) wmRow.title = "请先勾选上方「限定仅使用任务或对话模式」";
+      else wmRow.removeAttribute("title");
+    }
+    const isTaskOnly = locked && wmSel.value !== "chat";
+    thkSel.disabled = isTaskOnly;
     const thkRow = $("rowCfgThinking");
     if (thkRow) {
-      thkRow.classList.toggle("is-disabled", isTask);
-      if (isTask) thkRow.title = "仅在「对话模式」下生效";
+      thkRow.classList.toggle("is-disabled", isTaskOnly);
+      if (isTaskOnly) thkRow.title = "仅在「对话模式」或自动判断模式下生效";
       else thkRow.removeAttribute("title");
     }
     if (thkHint) {
-      thkHint.textContent = isTask ? "（任务模式无思考等级选项）" : "（对话模式生效）";
+      thkHint.textContent = isTaskOnly
+        ? "（任务模式无思考等级选项）"
+        : (locked ? "（对话模式生效）" : "（自动选到对话模式时生效）");
     }
     const autoOpt = modSel.querySelector('option[value="auto"]');
-    if (autoOpt) autoOpt.disabled = isTask;
-    if (isTask && modSel.value === "auto") {
+    if (autoOpt) autoOpt.disabled = isTaskOnly;
+    if (isTaskOnly && modSel.value === "auto") {
       modSel.value = "Neon";
     }
     if (note) {
       const activeAcc = (state?.accounts || []).find((a) => a.isActive) || state?.accounts?.[0];
-      const consentTip = isTask && activeAcc && activeAcc.taskConsentStatus !== "accepted"
+      const consentTip = (!locked || isTaskOnly) && activeAcc && activeAcc.taskConsentStatus !== "accepted"
         ? `<br/>💡 <strong>账号「${esc(activeAcc.label)}」任务模式${activeAcc.taskConsentStatus === "required" ? "需要手动授权" : "尚未确认授权"}：</strong>新账号首次用任务模式发消息时 Google 会弹出「将任务交给 Gemini」确认窗，请在「账号槽位」中打开原网页切到「任务」点一次「继续」即可永久解锁。`
         : "";
       if (modSel.value === "Carbon") {
         note.innerHTML = `提示：<strong>4 Carbon</strong>（代码和复杂工作）仅 Google AI Ultra 订阅解锁；Pro 及以下账号检测到锁定会自动回退沿用当前可用模型。${consentTip}`;
-      } else if (isTask) {
-        note.innerHTML = `提示：当前默认「任务」模式（无思考等级与 Deep Research 选项）；每个账号的任务授权状态可在「账号槽位」页独立查看。${consentTip}`;
+      } else if (!locked) {
+        note.innerHTML = `提示：当前为<strong>自动判断模式</strong>——基础查资料/纯一次性查询自动用「对话」，长难推理/规划/代码分析与写代码自动用「任务」。${consentTip}`;
+      } else if (isTaskOnly) {
+        note.innerHTML = `提示：已限定仅使用「任务」模式（无思考等级与 Deep Research 选项）；每个账号的任务授权状态可在「账号槽位」页独立查看。${consentTip}`;
       } else {
-        note.textContent = "提示：当前默认「对话」模式，可自由组合模型档位、思考等级（低 / 中 / 高）及 Deep Research；4 Carbon 仅 Ultra 账号可用。";
+        note.textContent = "提示：已限定仅使用「对话」模式，可自由组合模型档位、思考等级（低 / 中 / 高）及 Deep Research；4 Carbon 仅 Ultra 账号可用。";
       }
     }
   }
@@ -421,6 +434,7 @@
     const cfg = state?.config || {};
     $("cfgBrowserPath").value = cfg.browserPath || "";
     $("cfgDefaultProxy").value = cfg.defaultProxy || "";
+    if ($("cfgLockWorkMode")) $("cfgLockWorkMode").checked = Boolean(cfg.lockWorkMode);
     $("cfgDefaultWorkMode").value = cfg.defaultWorkMode === "chat" ? "chat" : "task";
     const mVal = String(cfg.defaultModelHint ?? "Neon").trim() || "Neon";
     const modSel = $("cfgDefaultModel");
@@ -807,6 +821,7 @@
     if (inpConc) inpConc.disabled = !parallelOn;
   }
 
+  $("cfgLockWorkMode")?.addEventListener("change", syncWorkModeSettingUi);
   $("cfgDefaultWorkMode")?.addEventListener("change", syncWorkModeSettingUi);
   $("cfgDefaultModel")?.addEventListener("change", syncWorkModeSettingUi);
   $("cfgAvoidWidget")?.addEventListener("change", syncDependentSettingsUi);
@@ -823,15 +838,17 @@
 
   $("btnSaveSettings").addEventListener("click", async () => {
     try {
+      const lockWorkMode = Boolean($("cfgLockWorkMode")?.checked);
       const workMode = $("cfgDefaultWorkMode").value === "chat" ? "chat" : "task";
       await api("/api/settings", {
         method: "POST",
         body: {
           browserPath: $("cfgBrowserPath").value.trim(),
           defaultProxy: $("cfgDefaultProxy").value.trim(),
+          lockWorkMode,
           defaultWorkMode: workMode,
           defaultModelHint: $("cfgDefaultModel").value.trim(),
-          defaultThinkingLevel: workMode === "chat" ? $("cfgDefaultThinking").value.trim() : "",
+          defaultThinkingLevel: (!lockWorkMode || workMode === "chat") ? $("cfgDefaultThinking").value.trim() : "",
           maxConcurrencyPerAccount: Number($("cfgMaxConcurrency").value) || 4,
           defaultTimeoutSec: Number($("cfgTimeout").value),
           deepResearchTimeoutSec: Number($("cfgDrTimeout").value),
