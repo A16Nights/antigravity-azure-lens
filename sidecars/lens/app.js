@@ -79,10 +79,16 @@
 
   function showToast(msg) {
     const el = $("toast");
+    if (!el) return;
     el.textContent = msg;
     el.classList.remove("hidden");
+    requestAnimationFrame(() => el.classList.add("show"));
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => el.classList.add("hidden"), 3200);
+    clearTimeout(showToast._hideT);
+    showToast._t = setTimeout(() => {
+      el.classList.remove("show");
+      showToast._hideT = setTimeout(() => el.classList.add("hidden"), 220);
+    }, 2800);
   }
   window.__lensToast = showToast;
 
@@ -848,7 +854,54 @@
     };
   }
 
-  async function autoSaveSettings() {
+  function describeSettingChange(changedId, payload) {
+    switch (changedId) {
+      case "cfgLockWorkMode":
+        return payload.lockWorkMode
+          ? `已开启「限定工作模式」（当前仅使用${payload.defaultWorkMode === "chat" ? "对话" : "任务"}模式）`
+          : "已关闭「限定工作模式」（恢复由 AI 自动判断对话 / 任务）";
+      case "cfgDefaultWorkMode":
+        return `已将「限定工作模式」切换为「${payload.defaultWorkMode === "chat" ? "仅使用对话模式" : "仅使用任务模式"}」`;
+      case "cfgDefaultModel": {
+        const map = { Neon: "4 Neon", Hydrogen: "4 Hydrogen", Carbon: "4 Carbon", auto: "自动" };
+        return `已将「默认模型档位」设为「${map[payload.defaultModelHint] || payload.defaultModelHint || "Neon"}」`;
+      }
+      case "cfgDefaultThinking":
+        return `已将「对话模式默认思考等级」设为「${payload.defaultThinkingLevel || "沿用页面当前默认"}」`;
+      case "cfgBrowserPath":
+        return payload.browserPath ? "已更新「自定义浏览器路径」" : "已清空「自定义浏览器路径」（恢复自动探测）";
+      case "cfgDefaultProxy":
+        return payload.defaultProxy ? `已将「全局默认代理」设为 ${payload.defaultProxy}` : "已清空「全局默认代理」（改走系统代理）";
+      case "cfgMaxConcurrency":
+        return `已将「单账号最大并行会话数」设为 ${payload.maxConcurrencyPerAccount}`;
+      case "cfgTimeout":
+        return `已将「普通任务超时」设为 ${payload.defaultTimeoutSec} 秒`;
+      case "cfgDrTimeout":
+        return `已将「Deep Research 超时」设为 ${payload.deepResearchTimeoutSec} 秒`;
+      case "cfgMinimized":
+        return payload.launchMinimized ? "已开启「后台拉起浏览器最小化」" : "已关闭「后台拉起浏览器最小化」";
+      case "cfgAutoStop":
+        return payload.autoStopPreviousAccount ? "已开启「切换账号自动休眠旧槽位浏览器」" : "已关闭「切换账号自动休眠旧槽位浏览器」";
+      case "cfgAppMode":
+        return payload.appWindowMode ? "已开启「原网页纯净独立窗口 (--app)」" : "已关闭「原网页纯净独立窗口 (--app)」";
+      case "cfgAvoidWidget":
+        return payload.avoidRightWidget
+          ? `已开启「底部对话框避让挂件」（避让宽度 ${payload.avoidRightOffsetPx} px）`
+          : "已关闭「底部对话框避让挂件」";
+      case "cfgAvoidOffset":
+        return `已将「避让挂件宽度」调整为 ${payload.avoidRightOffsetPx} px`;
+      case "cfgFailover":
+        return payload.enableFailoverSwitch ? "已开启「限流/异常自动切号重试」" : "已关闭「限流/异常自动切号重试」";
+      case "cfgParallel":
+        return payload.enableParallelBatch ? "已开启「并行多会话派发」" : "已关闭「并行多会话派发」";
+      case "cfgPerTurnReinforce":
+        return payload.perTurnReinforce ? "已开启「外接自定义模型每轮轻量提醒」" : "已关闭「外接自定义模型每轮轻量提醒」";
+      default:
+        return "设置已保存并生效";
+    }
+  }
+
+  async function autoSaveSettings(changedId = "") {
     if (_autoSaveTimer) {
       clearTimeout(_autoSaveTimer);
       _autoSaveTimer = null;
@@ -865,15 +918,15 @@
       syncBenchWorkModeUi();
       syncAppModeButton(cfg.appWindowMode);
       syncAvoidWidgetUi(cfg.avoidRightWidget, cfg.avoidRightOffsetPx);
-      showToast("设置已生效");
+      showToast(describeSettingChange(changedId, cfg));
     } catch (e) {
       showToast(e.message || "保存失败");
     }
   }
 
-  function scheduleAutoSaveSettings(delayMs = 300) {
+  function scheduleAutoSaveSettings(changedId = "", delayMs = 300) {
     if (_autoSaveTimer) clearTimeout(_autoSaveTimer);
-    _autoSaveTimer = setTimeout(() => { autoSaveSettings(); }, delayMs);
+    _autoSaveTimer = setTimeout(() => { autoSaveSettings(changedId); }, delayMs);
   }
 
   // 所有下拉与勾选类设置：改动立即热切生效并自动保存
@@ -882,7 +935,7 @@
     "cfgMinimized", "cfgAutoStop", "cfgAppMode", "cfgAvoidWidget",
     "cfgFailover", "cfgParallel", "cfgPerTurnReinforce"
   ]) {
-    $(id)?.addEventListener("change", () => { autoSaveSettings(); });
+    $(id)?.addEventListener("change", () => { autoSaveSettings(id); });
   }
 
   // 所有文本与数字输入类设置：输入防抖自动保存，失焦/回车立即保存
@@ -896,9 +949,9 @@
         const px = Math.max(80, Math.min(420, Number($("cfgAvoidOffset")?.value) || 185));
         syncAvoidWidgetUi(on, px);
       }
-      scheduleAutoSaveSettings(300);
+      scheduleAutoSaveSettings(id, 300);
     });
-    $(id)?.addEventListener("change", () => { autoSaveSettings(); });
+    $(id)?.addEventListener("change", () => { autoSaveSettings(id); });
   }
 
   $("benchWorkMode")?.addEventListener("change", syncBenchWorkModeUi);
