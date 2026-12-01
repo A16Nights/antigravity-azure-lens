@@ -8,7 +8,7 @@
 </picture>
 
 <p>
-  <a href="https://github.com/A16Nights/antigravity-azure-lens/releases"><img src="https://img.shields.io/github/v/release/A16Nights/antigravity-azure-lens?include_prereleases&style=flat-square&label=Beta&color=6366f1&labelColor=1e293b" alt="Release"></a>
+  <a href="https://github.com/A16Nights/antigravity-azure-lens/releases"><img src="https://img.shields.io/github/v/release/A16Nights/antigravity-azure-lens?style=flat-square&label=Release&color=6366f1&labelColor=1e293b" alt="Release"></a>
   <a href="https://github.com/A16Nights/antigravity-azure-lens/stargazers"><img src="https://img.shields.io/github/stars/A16Nights/antigravity-azure-lens?style=flat-square&label=Stars&color=f59e0b&labelColor=1e293b" alt="Stars"></a>
   <img src="https://img.shields.io/badge/Google_Antigravity-Native_Plugin-3b82f6?style=flat-square&labelColor=1e293b" alt="Antigravity">
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.0.0-10b981?style=flat-square&labelColor=1e293b" alt="Node.js">
@@ -17,7 +17,7 @@
 </p>
 
 <p>
-  <strong>Azure Lens — Multi-Account Gemini Sidekick (Beta) · 1:1 Native Gemini Sidebar · Dual-Tab Isolation · In-App Modals · Multi-Account Auto-Detect · MCP Research</strong>
+  <strong>Azure Lens — Multi-Account Gemini Sidekick · 1:1 Native Gemini Sidebar · Dual-Tab Isolation · In-App Modals · Multi-Account Auto-Detect · MCP Research</strong>
 </p>
 
 <p>
@@ -27,7 +27,7 @@
 </div>
 
 > [!WARNING]
-> **Beta Notice**: Azure Lens is currently in **early public beta**. Because it bridges live Gemini web DOM structures across different Google accounts, **many features may not be fully implemented yet or may fail to work as expected**. If you run into bugs, broken buttons, layout issues, or missing capabilities, please open a [GitHub Issue](https://github.com/A16Nights/antigravity-azure-lens/issues) to report them!
+> **Notice**: Because Azure Lens bridges live Gemini web DOM structures across different Google accounts, **many features may not be fully implemented yet or may fail to work as expected**. If you run into bugs, broken buttons, layout issues, or missing capabilities, please open a [GitHub Issue](https://github.com/A16Nights/antigravity-azure-lens/issues) to report them!
 >
 > This plugin strictly respects Google authentication and security checks—**never bypassing login, 2FA, or CAPTCHA challenges**. Whenever sign-in or verification is required, it prompts you to complete it manually in a real visible browser window.
 
@@ -167,7 +167,7 @@ All **10 Azure Suite plugins** share a unified **Neko Glass UI**, synchronized *
 | 💭 **Think-ZH — Chinese Reasoning Switcher** | [antigravity-think-zh](https://github.com/A16Nights/antigravity-think-zh) | Simplified Chinese / English reasoning switcher with dual-channel anti-drift hooks |
 | 🪄 **Azure Wand — Windows Desktop & Web Automation** | [antigravity-azure-wand](https://github.com/A16Nights/antigravity-azure-wand) | Low-intrusion Windows desktop & web automation with 15-state independent AI cursor, pack gallery & importer |
 | 🍃 **Azure Drop — Drag-Drop Files & Screenshot Helper** | [antigravity-azure-drop](https://github.com/A16Nights/antigravity-azure-drop) | Zero-`app.asar` drag/paste native mention pills, lossless PNG capture, image thumbnails/lightbox & breadcrumb context menu |
-| 🔭 **Azure Lens — Multi-Account Gemini Sidekick** &nbsp;`Beta` &nbsp;`✦ This Repo` | [antigravity-azure-lens](https://github.com/A16Nights/antigravity-azure-lens) | 1:1 native dual-state Gemini sidebar, dual-tab isolation, multi-account auto-detect, in-app modals & MCP research/review |
+| 🔭 **Azure Lens — Multi-Account Gemini Sidekick** &nbsp;`✦ This Repo` | [antigravity-azure-lens](https://github.com/A16Nights/antigravity-azure-lens) | 1:1 native dual-state Gemini sidebar, dual-tab isolation, multi-account auto-detect, in-app modals & MCP research/review |
 
 ---
 

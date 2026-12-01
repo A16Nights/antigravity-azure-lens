@@ -1,7 +1,7 @@
 export const LENS_ONBOARDING_GUIDE = {
   version: "1",
   icon: "🔭",
-  title: "欢迎使用苍蓝星瞳 (v0.2.0 Beta)",
+  title: "欢迎使用苍蓝星瞳 (v1.0.0)",
   subtitle: "1 分钟掌握 1:1 原生 Gemini 侧栏、多账号物理隔离、内部弹窗工作区与 MCP 副脑派单（随时可点顶栏「? 指南」重看）",
   steps: [
     {
@@ -32,7 +32,7 @@ export const LENS_ONBOARDING_GUIDE = {
           text: "关闭可见浏览器窗口后，下次发消息或点同步会自动在后台隐形恢复连接，零弹窗打扰。"
         }
       ],
-      tip: "当前为 v0.2.0 测试版。💡 每个 Google 账号首次使用「任务」模式前需在原网页手动点一次「继续」同意 Google 条款，可在「账号槽位」页独立查看各槽位授权状态。"
+      tip: "💡 每个 Google 账号首次使用「任务」模式前需在原网页手动点一次「继续」同意 Google 条款，可在「账号槽位」页独立查看各槽位授权状态。"
     },
     {
       icon: "🧩",

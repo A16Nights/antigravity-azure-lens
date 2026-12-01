@@ -8,7 +8,7 @@
 </picture>
 
 <p>
-  <a href="https://github.com/A16Nights/antigravity-azure-lens/releases"><img src="https://img.shields.io/github/v/release/A16Nights/antigravity-azure-lens?include_prereleases&style=flat-square&label=Beta&color=6366f1&labelColor=1e293b" alt="Release"></a>
+  <a href="https://github.com/A16Nights/antigravity-azure-lens/releases"><img src="https://img.shields.io/github/v/release/A16Nights/antigravity-azure-lens?style=flat-square&label=Release&color=6366f1&labelColor=1e293b" alt="Release"></a>
   <a href="https://github.com/A16Nights/antigravity-azure-lens/stargazers"><img src="https://img.shields.io/github/stars/A16Nights/antigravity-azure-lens?style=flat-square&label=Stars&color=f59e0b&labelColor=1e293b" alt="Stars"></a>
   <img src="https://img.shields.io/badge/Google_Antigravity-Native_Plugin-3b82f6?style=flat-square&labelColor=1e293b" alt="Antigravity">
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.0.0-10b981?style=flat-square&labelColor=1e293b" alt="Node.js">
@@ -17,7 +17,7 @@
 </p>
 
 <p>
-  <strong>苍蓝星瞳——多账号 Gemini 网页副脑（Beta 测试版）· 1:1 原生侧栏 Gemini 界面 · 双标签物理隔离 · 免跳转内部弹窗 · 多账号自动检测 · MCP 副脑调研</strong>
+  <strong>苍蓝星瞳——多账号 Gemini 网页副脑 · 1:1 原生侧栏 Gemini 界面 · 双标签物理隔离 · 免跳转内部弹窗 · 多账号自动检测 · MCP 副脑调研</strong>
 </p>
 
 <p>
@@ -27,7 +27,7 @@
 </div>
 
 > [!WARNING]
-> **测试版说明（Beta）**：苍蓝星瞳目前处于**早期公开测试阶段**，由于依赖 Gemini 网页端实时 DOM 结构与多账号环境适配，**可能会有很多功能尚未真正实现、表现不完整或暂时无法使用**。如果你在体验中遇到任何异常、页面错位、按钮无响应或功能建议，非常欢迎直接提交 [GitHub Issue](https://github.com/A16Nights/antigravity-azure-lens/issues) 反馈！
+> **使用说明**：由于依赖 Gemini 网页端实时 DOM 结构与多账号环境适配，**可能会有很多功能尚未真正实现、表现不完整或暂时无法使用**。如果你在体验中遇到任何异常、页面错位、按钮无响应或功能建议，非常欢迎直接提交 [GitHub Issue](https://github.com/A16Nights/antigravity-azure-lens/issues) 反馈！
 >
 > 本插件严格遵守合规底线，**绝不绕过 Google 登录、二次验证或人机安全挑战**；遇到登录或安全验证时将温和提示用户在真实可见浏览器窗口中手动完成。
 
@@ -173,7 +173,7 @@ git clone https://github.com/A16Nights/antigravity-azure-lens.git ~/.gemini/conf
 | 💭 **思语中文——外接模型中文思考切换** | [antigravity-think-zh](https://github.com/A16Nights/antigravity-think-zh) | 内部思考语言简体中文 / 英文双档热切换、双通道防漂移与实时注入预览 |
 | 🪄 **苍蓝魔杖——Windows 桌面与网页操控** | [antigravity-azure-wand](https://github.com/A16Nights/antigravity-azure-wand) | Windows 桌面与网页低打扰操控台、独立输入 15 状态 AI 光标、套装画廊混搭与外部光标导入 |
 | 🍃 **苍蓝流笺——拖拽发图与原生文件标签** | [antigravity-azure-drop](https://github.com/A16Nights/antigravity-azure-drop) | 零 `app.asar` 侵入、拖拽与粘贴插入原生文件标签、无损 PNG 截图落盘、图片缩略图灯箱与顶栏面包屑右键菜单 |
-| 🔭 **苍蓝星瞳——多账号 Gemini 网页副脑** &nbsp;`Beta` &nbsp;`✦ 当前仓库` | [antigravity-azure-lens](https://github.com/A16Nights/antigravity-azure-lens) | 1:1 原生双态 Gemini 侧栏、双标签物理隔离、多账号独立 Profile 自动检测、免跳转内部弹窗与 MCP 静默调研审阅 |
+| 🔭 **苍蓝星瞳——多账号 Gemini 网页副脑** &nbsp;`✦ 当前仓库` | [antigravity-azure-lens](https://github.com/A16Nights/antigravity-azure-lens) | 1:1 原生双态 Gemini 侧栏、双标签物理隔离、多账号独立 Profile 自动检测、免跳转内部弹窗与 MCP 静默调研审阅 |
 
 ---
 
