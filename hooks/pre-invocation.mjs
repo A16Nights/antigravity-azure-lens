@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { LensStore, getDataDir } from "../lib/lens-store.mjs";
 import { isExternalModel } from "../lib/external-model-guard.mjs";
+import { checkAndRecordTurnDedup } from "../lib/turn-dedup.mjs";
 
 const DEDUP_FILE = path.join(getDataDir(), "reinforce-dedup.json");
 
@@ -19,24 +20,7 @@ function readStdin() {
 }
 
 function shouldSkipSameTurn(input) {
-  try {
-    const cid = String(input.conversationId || input.conversation_id || "").trim();
-    const step = input.initialNumSteps ?? input.initial_num_steps;
-    if (!cid || step === undefined || step === null) return false;
-    const key = `${cid}:${step}`;
-    let state = {};
-    if (fs.existsSync(DEDUP_FILE)) {
-      state = JSON.parse(fs.readFileSync(DEDUP_FILE, "utf8")) || {};
-    }
-    if (state.lastKey === key) return true;
-    fs.mkdirSync(path.dirname(DEDUP_FILE), { recursive: true });
-    const tmp = `${DEDUP_FILE}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ lastKey: key, updatedAt: Date.now() }), "utf8");
-    fs.renameSync(tmp, DEDUP_FILE);
-    return false;
-  } catch {
-    return false;
-  }
+  return checkAndRecordTurnDedup(DEDUP_FILE, input);
 }
 
 async function main() {
