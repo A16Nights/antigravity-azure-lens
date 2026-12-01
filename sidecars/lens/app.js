@@ -456,6 +456,7 @@
   let latestUpdateInfo = null;
 
   function syncVersionBadge() {
+    if (window.__AGY_KIT_UPDATE_HANDLED__) return;
     const btn = $("agy-upd-btn");
     if (!btn) return;
     const ver = state?.version || "0.2.0";
@@ -575,7 +576,9 @@
     if (ev.key === "Escape") closeVersionPopover();
   });
   window.addEventListener("resize", positionVersionPopover);
-  setTimeout(() => runCheckUpdate(false, false), 2200);
+  if (!window.__AGY_KIT_UPDATE_HANDLED__) {
+    setTimeout(() => runCheckUpdate(false, false), 2200);
+  }
 
   async function refreshState() {
     state = await api("/api/state");
