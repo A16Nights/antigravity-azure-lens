@@ -1,6 +1,6 @@
 {
   "name": "antigravity-azure-lens",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "type": "module",
   "description": "苍蓝星瞳（Azure Lens）：多账号 Gemini 网页副脑 MCP 插件（独立浏览器 Profile + 后台 CDP + 静默文件上传）",
