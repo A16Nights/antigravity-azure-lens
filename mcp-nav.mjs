@@ -28,7 +28,7 @@ async function handleMessage(msg) {
           result: {
             protocolVersion: params?.protocolVersion || PROTOCOL_VERSION,
             capabilities: { tools: {}, resources: {} },
-            serverInfo: { name: "azure-lens-nav", version: "1.0.0" }
+            serverInfo: { name: "azure-lens-nav", version: "0.3.0" }
           }
         });
         return;
