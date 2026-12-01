@@ -535,6 +535,17 @@ h3 { margin: 0 0 4px; font-size: 14px; font-weight: 700; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
 .form-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
 .form-row label { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+.sub-dim { transition: opacity 0.18s ease, filter 0.18s ease; }
+.sub-dim.is-disabled {
+  opacity: 0.44;
+  filter: grayscale(0.45);
+  cursor: not-allowed;
+}
+.sub-dim.is-disabled input,
+.sub-dim.is-disabled select,
+.sub-dim.is-disabled button {
+  pointer-events: none;
+}
 input[type="text"], input[type="number"], select, textarea {
   width: 100%; padding: 7px 10px; border-radius: 9px;
   border: 1px solid var(--neko-border, var(--border));

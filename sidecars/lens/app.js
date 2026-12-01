@@ -355,6 +355,12 @@
     if (!wmSel || !modSel || !thkSel) return;
     const isTask = wmSel.value !== "chat";
     thkSel.disabled = isTask;
+    const thkRow = $("rowCfgThinking");
+    if (thkRow) {
+      thkRow.classList.toggle("is-disabled", isTask);
+      if (isTask) thkRow.title = "仅在「对话模式」下生效";
+      else thkRow.removeAttribute("title");
+    }
     if (thkHint) {
       thkHint.textContent = isTask ? "（任务模式无思考等级选项）" : "（对话模式生效）";
     }
@@ -436,6 +442,7 @@
     $("cfgPerTurnReinforce").checked = cfg.perTurnReinforce !== false;
     syncWorkModeSettingUi();
     syncBenchWorkModeUi();
+    syncDependentSettingsUi();
     syncAppModeButton(cfg.appWindowMode);
     syncAvoidWidgetUi(cfg.avoidRightWidget, cfg.avoidRightOffsetPx);
     $("dataDirLabel").textContent = `数据目录: ${state?.dataDir || ""}`;
@@ -762,6 +769,7 @@
       if (state) state.config = r.config;
       $("cfgAvoidWidget").checked = Boolean(r.config.avoidRightWidget);
       syncAvoidWidgetUi(r.config.avoidRightWidget, r.config.avoidRightOffsetPx);
+      syncDependentSettingsUi();
       showToast(next ? `已开启右下角挂件避让（右留白 ${r.config.avoidRightOffsetPx || 185}px）` : "已关闭右下角挂件避让");
     } catch (e) { showToast(e.message); }
   });
@@ -777,8 +785,32 @@
     } catch (e) { showToast(e.message); }
   });
 
+  function syncDependentSettingsUi() {
+    const avoidOn = Boolean($("cfgAvoidWidget")?.checked);
+    const wrapAvoid = $("wrapAvoidOffset");
+    const inpAvoid = $("cfgAvoidOffset");
+    if (wrapAvoid) {
+      wrapAvoid.classList.toggle("is-disabled", !avoidOn);
+      if (!avoidOn) wrapAvoid.title = "需先勾选「底部对话框右侧向左避让」才会生效";
+      else wrapAvoid.removeAttribute("title");
+    }
+    if (inpAvoid) inpAvoid.disabled = !avoidOn;
+
+    const parallelOn = Boolean($("cfgParallel")?.checked);
+    const rowConc = $("rowCfgConcurrency");
+    const inpConc = $("cfgMaxConcurrency");
+    if (rowConc) {
+      rowConc.classList.toggle("is-disabled", !parallelOn);
+      if (!parallelOn) rowConc.title = "需先勾选「允许并行多会话派发」才会生效";
+      else rowConc.removeAttribute("title");
+    }
+    if (inpConc) inpConc.disabled = !parallelOn;
+  }
+
   $("cfgDefaultWorkMode")?.addEventListener("change", syncWorkModeSettingUi);
   $("cfgDefaultModel")?.addEventListener("change", syncWorkModeSettingUi);
+  $("cfgAvoidWidget")?.addEventListener("change", syncDependentSettingsUi);
+  $("cfgParallel")?.addEventListener("change", syncDependentSettingsUi);
   $("benchWorkMode")?.addEventListener("change", syncBenchWorkModeUi);
   $("benchAccount")?.addEventListener("change", syncBenchWorkModeUi);
   $("btnBenchOpenAuth")?.addEventListener("click", async () => {

@@ -530,7 +530,7 @@
           </div>
         </div>
         <div class="form-grid">
-          <div class="form-row">
+          <div id="rowCfgThinking" class="form-row sub-dim">
             <label>对话模式默认思考等级 <span id="cfgThinkingHint" class="muted" style="font-weight:400;"></span></label>
             <select id="cfgDefaultThinking" class="ctrl">
               <option value="">沿用页面当前默认</option>
@@ -539,7 +539,7 @@
               <option value="高">高 · 超级详尽</option>
             </select>
           </div>
-          <div class="form-row">
+          <div id="rowCfgConcurrency" class="form-row sub-dim">
             <label>单账号最大并行会话数（1~6，独立后台标签页）</label>
             <input id="cfgMaxConcurrency" type="number" min="1" max="6" value="4" />
           </div>
@@ -566,7 +566,7 @@
         </div>
         <div class="check-row" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
           <label><input id="cfgAvoidWidget" type="checkbox" /> 底部对话框右侧向左避让（兼容右下角猫娘等桌面挂件，默认关闭）</label>
-          <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted);">
+          <span id="wrapAvoidOffset" class="sub-dim" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted);">
             避让宽度
             <input id="cfgAvoidOffset" type="number" min="80" max="420" step="5" value="185" style="width:74px;padding:3px 6px;" /> px
           </span>
