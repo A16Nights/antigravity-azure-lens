@@ -2,9 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
 import crypto from "node:crypto";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { LensStore } from "../../lib/lens-store.mjs";
+import { LensStore, getLensStorageInfo, migrateLensStorage, resetLensStorage } from "../../lib/lens-store.mjs";
 import { BrowserManager, detectInstalledBrowsers } from "../../lib/browser-manager.mjs";
 import { GeminiDriver } from "../../lib/gemini-driver.mjs";
 import { ChatBridge } from "../../lib/chat-bridge.mjs";
@@ -232,6 +232,7 @@ const server = http.createServer(async (req, res) => {
       "/gem-preview.js": ["gem-preview.js", "application/javascript; charset=utf-8"],
       "/gem-sidebar.js": ["gem-sidebar.js", "application/javascript; charset=utf-8"],
       "/gem-modal.js": ["gem-modal.js", "application/javascript; charset=utf-8"],
+      "/storage-card.js": ["storage-card.js", "application/javascript; charset=utf-8"],
       "/gemini-sparkle.svg": ["gemini-sparkle.svg", "image/svg+xml; charset=utf-8"]
     };
     if (STATIC_FILES[pathname]) {
@@ -275,6 +276,11 @@ const server = http.createServer(async (req, res) => {
         showInLeftSidebar: isLeftSidebarEnabled(PLUGIN_ID),
         plugins: listOwnedPluginsNavState()
       });
+      return;
+    }
+
+    if (req.method === "GET" && pathname === "/api/storage") {
+      sendJson(res, 200, { ok: true, ...getLensStorageInfo() });
       return;
     }
 
@@ -621,6 +627,44 @@ const server = http.createServer(async (req, res) => {
           results.push({ accountId: acc.id, ...out });
         }
         sendJson(res, 200, { ok: true, results, state: await buildFullState() });
+        return;
+      }
+
+      if (pathname === "/api/storage/migrate") {
+        const result = await migrateLensStorage({
+          targetDir: body.targetDir,
+          migrate: body.migrate !== false,
+          storeInstance: store,
+          beforeCopy: async () => {
+            try { await browser.stopAll(); } catch {}
+            await new Promise((r) => setTimeout(r, 800));
+          }
+        });
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (pathname === "/api/storage/reset") {
+        const result = await resetLensStorage({
+          migrate: Boolean(body.migrate),
+          storeInstance: store,
+          beforeCopy: async () => {
+            try { await browser.stopAll(); } catch {}
+            await new Promise((r) => setTimeout(r, 800));
+          }
+        });
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (pathname === "/api/storage/open") {
+        const dir = path.resolve(getLensStorageInfo().currentDir);
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        const cmd = process.platform === "win32" ? "explorer.exe" : process.platform === "darwin" ? "open" : "xdg-open";
+        const ch = spawn(cmd, [dir], { detached: true, stdio: "ignore" });
+        ch.on("error", () => {});
+        ch.unref();
+        sendJson(res, 200, { ok: true, path: dir });
         return;
       }
 
