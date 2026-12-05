@@ -38,9 +38,13 @@
 > Google Antigravity's host `language_server` (on Windows: `resources/bin/language_server.exe`) enforces a hardcoded **3-minute (`3m0s` / `180s`) timeout** per MCP tool call (failing with `MCP tool call to server ... timed out after 3m0s`).
 >
 > - **Impact**: When running heavy reasoning (`Neon` / Task mode), multi-file reviews, or **Deep Research** via `lens_ask` / `lens_batch_ask`, Gemini Web responses frequently exceed 3 minutes. Once the official timer expires, Antigravity aborts the tool call and drops the result—even though the background browser tab may still be generating normally.
-> - **How to avoid it**:
->   - **Without modifying Antigravity**: Run long Deep Research sessions directly in the foreground Azure Lens sidebar, or split large queries into smaller `lens_ask` calls that finish within 3 minutes.
->   - **Raise the host timeout**: To let long-running MCP calls complete uninterrupted, you need to raise the hardcoded `180s` limit inside `language_server` (e.g., to `600s` / 10 minutes). After closing Antigravity and **backing up the original binary**, locate the unique xref to `"MCP tool call to server %q timed out after %s"` and patch the two adjacent 64-bit nanosecond immediates (`180_000_000_000` ns, used for `context.WithTimeout` and error formatting) in place (16 bytes total, same file size). Note that Antigravity updates overwrite `language_server`, so the adjustment must be re-applied after updates.
+> - **Three ways to handle it**:
+>   1. **Without modifying Antigravity**: Run long Deep Research sessions directly in the foreground Azure Lens sidebar, or split large queries into smaller `lens_ask` calls that finish within 3 minutes.
+>   2. **Rule / memory fallback (not recommended as primary)**: Instruct the agent in `AGENTS.md` or long-term memory to check `lens_history` after a 3-minute timeout instead of retrying immediately. **Drawbacks**: the host still hard-cuts at 3 minutes (forcing extra turns to poll/recover), the standing rule consumes context every turn and can trigger false-positive checks on unrelated stalls, and it does not fix long Deep Research runs.
+>   3. **Recommended — use our bundled optional 10-minute patch (zero-intrusion by default)**: This repo includes a cross-version adaptive patcher and one-click scripts under [`patches/`](./patches/) (Windows x64 `language_server.exe`, patches only 16 bytes in place with automatic `.bak-mcp-timeout` backup, and aborts safely if the unique signature does not match):
+>      - **Apply (10 min / `600s`)**: Completely quit Antigravity, then double-click [`patches/apply-mcp-timeout-10m.bat`](./patches/apply-mcp-timeout-10m.bat) (or run `node patches/patch-mcp-timeout.cjs --apply --timeout 600`; supports `60`–`3600` seconds).
+>      - **Restore official 3 min**: Quit Antigravity and double-click [`patches/restore-mcp-timeout-3m.bat`](./patches/restore-mcp-timeout-3m.bat) for a bit-exact rollback.
+>      - **💡 Shared patch**: **Azure Lens** and **[External Orchestrator](https://github.com/A16Nights/antigravity-external-orchestrator)** share the exact same host patch—**if you use both plugins, you only need to apply it once from either repo** (it takes effect for both plugins and all other MCP servers). Re-run once after Antigravity updates overwrite `language_server.exe`.
 
 <table>
 <tr>

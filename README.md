@@ -38,9 +38,13 @@
 > Google Antigravity 宿主 `language_server`（Windows 下位于 `resources/bin/language_server.exe`）对单次 MCP 工具调用内置了硬编码的 **3 分钟（`3m0s` / `180s`）超时限制**（超时会直接报错 `MCP tool call to server ... timed out after 3m0s`）。
 >
 > - **可能遇到的问题**：通过 `lens_ask` / `lens_batch_ask` 进行复杂深度推理（`Neon` / 任务模式）、多文件上传审阅或 **Deep Research** 深度研究时，Gemini 网页端的生成耗时经常会超过 3 分钟；一旦撞上官方计时器，Antigravity 会单方面提前断开并报错，导致主脑拿不到最终结论（即使后台网页端其实仍在继续生成）。
-> - **如何避免**：
->   - **保守做法（不改宿主）**：耗时较长的 Deep Research 或超长深度分析建议直接在星瞳侧栏前台发起，或将大问题拆分为多个较短的子问题分批通过 `lens_ask` 派发。
->   - **彻底解除限制（放宽宿主计时器）**：若希望 MCP 副脑直接跑长耗时任务，需要放宽 Antigravity 宿主 `language_server` 内的 180 秒硬编码超时（例如调整至 `600s` / 10 分钟）。可在关闭 Antigravity 并**做好原文件备份**后，通过唯一报错字符串 `"MCP tool call to server %q timed out after %s"` 的代码交叉引用（xref）定位其前方相邻的两处 64 位纳秒立即数（`180_000_000_000` ns，分别用于 `context.WithTimeout` 计时与报错文本格式化），将这 16 字节原地替换为目标秒数对应的纳秒值（不改变文件长度；Antigravity 每次版本更新覆盖 `language_server` 后需重新修改）。
+> - **三条应对路径对比**：
+>   1. **保守做法（不改宿主）**：耗时较长的 Deep Research 或超长深度分析建议直接在星瞳侧栏前台发起，或将大问题拆分为多个较短的子问题分批通过 `lens_ask` 派发。
+>   2. **写进规则 / 长期记忆兜底（不推荐作为主力方案）**：在 `AGENTS.md` 或记忆里写明“遇到 3 分钟超时先别急着重跑，先查 `lens_history` 确认后台是否已生成完成”。**缺点**：满 3 分钟宿主依然会硬掐断，主脑得多花轮次绕弯查状态；常驻规则还会每轮占用上下文，并在其他无关任务卡顿时容易诱发多余联想，且对天然需要 4～6 分钟的 Deep Research 治标不治本。
+>   3. **推荐：使用本仓库内置的可选 10 分钟补丁（默认零侵入，按需手动启用）**：我们已在 [`patches/`](./patches/) 目录提供了跨版本自适应补丁与一键双击脚本（支持 Windows x64 `language_server.exe`，仅原地改写 16 字节并自动备份 `.bak-mcp-timeout`，找不到唯一签名直接中止绝不盲改）：
+>      - **启用 10 分钟超时**：先彻底退出 Antigravity，再双击运行 [`patches/apply-mcp-timeout-10m.bat`](./patches/apply-mcp-timeout-10m.bat)（或命令行 `node patches/patch-mcp-timeout.cjs --apply --timeout 600`，支持 60～3600 秒自定义）；
+>      - **随时一键还原**：退出 Antigravity 后双击 [`patches/restore-mcp-timeout-3m.bat`](./patches/restore-mcp-timeout-3m.bat) 即可比特级还原回官方 3 分钟；
+>      - **💡 共用提示**：**苍蓝星瞳**与**[苍蓝协奏台](https://github.com/A16Nights/antigravity-external-orchestrator)**共用同一个 Antigravity 宿主补丁——**同时安装了两款插件只需在任意一个仓库里打一次补丁即可，两边（及所有其他 MCP 插件）都会同时生效，无需重复打**；每次 Antigravity 官方版本更新覆盖 `language_server.exe` 后重新双击运行一次即可。
 
 <table>
 <tr>
