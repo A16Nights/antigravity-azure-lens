@@ -535,6 +535,9 @@ test("反风控加固：专用代理校验、熔断冷却器、同出口防连�
 
 test("边界单测 1/2/3/4/6：跨进程熔断互通、代理与 IPv6 校验、自定义目录敏感上传双端拦截、并发原子写与 doctor 无遗留调用", async () => {
   // 代理归一化与 IPv6 校验
+  assert.equal(normalizeProxyKey(""), "direct");
+  assert.equal(normalizeProxyKey("direct"), "direct");
+  assert.equal(normalizeProxyKey(" DIRECT "), "direct");
   assert.equal(normalizeProxyKey("127.0.0.1:7890"), "http://127.0.0.1:7890");
   assert.equal(normalizeProxyKey("http://127.0.0.1:7890/"), "http://127.0.0.1:7890");
   assert.equal(parseProxyUrl("http://[::1]:7890")?.host, "::1");

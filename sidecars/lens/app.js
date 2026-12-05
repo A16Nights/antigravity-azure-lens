@@ -970,6 +970,7 @@
   }
 
   // 所有文本与数字输入类设置：输入防抖自动保存，失焦/回车立即保存
+  // 代理输入框在输入阶段仅同步两处输入框文本，待失焦或回车（change）时再校验保存，避免打字中途弹出格式错误提示
   for (const id of [
     "cfgBrowserPath", "cfgDefaultProxy", "cfgProxyPageDefault", "cfgProxyBypass",
     "cfgMaxConcurrency", "cfgTimeout", "cfgDrTimeout", "cfgAvoidOffset",
@@ -978,8 +979,11 @@
     $(id)?.addEventListener("input", () => {
       if (id === "cfgProxyPageDefault" && $("cfgDefaultProxy")) {
         $("cfgDefaultProxy").value = $("cfgProxyPageDefault").value;
-      } else if (id === "cfgDefaultProxy" && $("cfgProxyPageDefault")) {
+        return;
+      }
+      if (id === "cfgDefaultProxy" && $("cfgProxyPageDefault")) {
         $("cfgProxyPageDefault").value = $("cfgDefaultProxy").value;
+        return;
       }
       if (id === "cfgAvoidOffset") {
         const on = Boolean($("cfgAvoidWidget")?.checked);
