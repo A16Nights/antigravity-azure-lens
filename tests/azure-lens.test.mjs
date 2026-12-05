@@ -467,20 +467,20 @@ test("反风控加固：专用代理校验、熔断冷却器、同出口防连�
     const store = new LensStore(tmpDir);
     store.ensureInitialized();
     const cfg0 = store.getConfig();
-    assert.equal(cfg0.backgroundMode, "headed-minimized");
+    assert.equal(cfg0.backgroundMode, "headless");
     assert.equal(cfg0.stealthMode, true);
     assert.equal(cfg0.failoverRequireDistinctProxy, true);
     assert.equal(cfg0.maxConcurrencyPerAccount, 2);
 
     const updated = store.updateSettings({
-      backgroundMode: "headless",
+      backgroundMode: "headed-minimized",
       batchStaggerMs: 120,
       minRequestIntervalMs: 500,
       riskCooldownSec: 180,
       proxyBypassList: "localhost;127.0.0.1;*.local",
       enableFailoverSwitch: true
     });
-    assert.equal(updated.backgroundMode, "headless");
+    assert.equal(updated.backgroundMode, "headed-minimized");
     assert.equal(updated.batchStaggerMs, 120);
     assert.equal(updated.riskCooldownSec, 180);
 

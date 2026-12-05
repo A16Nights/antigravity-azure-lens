@@ -839,7 +839,7 @@
       browserPath: $("cfgBrowserPath").value.trim(),
       defaultProxy,
       proxyBypassList: ($("cfgProxyBypass")?.value ?? "localhost;127.0.0.1").trim(),
-      backgroundMode: $("cfgBgMode")?.value === "headless" ? "headless" : "headed-minimized",
+      backgroundMode: $("cfgBgMode")?.value === "headed-minimized" ? "headed-minimized" : "headless",
       stealthMode: $("cfgStealthMode") ? $("cfgStealthMode").checked : true,
       humanJitter: $("cfgHumanJitter") ? $("cfgHumanJitter").checked : true,
       failoverRequireDistinctProxy: $("cfgDistinctProxyFailover") ? $("cfgDistinctProxyFailover").checked : true,

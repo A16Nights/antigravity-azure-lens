@@ -122,7 +122,7 @@
     const cfg = state?.config || {};
     setInputIfNotFocused($("cfgProxyPageDefault"), cfg.defaultProxy || "");
     setInputIfNotFocused($("cfgProxyBypass"), cfg.proxyBypassList ?? "localhost;127.0.0.1");
-    if ($("cfgBgMode")) $("cfgBgMode").value = cfg.backgroundMode === "headless" ? "headless" : "headed-minimized";
+    if ($("cfgBgMode")) $("cfgBgMode").value = cfg.backgroundMode === "headed-minimized" ? "headed-minimized" : "headless";
     if ($("cfgStealthMode")) $("cfgStealthMode").checked = cfg.stealthMode !== false;
     if ($("cfgHumanJitter")) $("cfgHumanJitter").checked = cfg.humanJitter !== false;
     if ($("cfgDistinctProxyFailover")) $("cfgDistinctProxyFailover").checked = cfg.failoverRequireDistinctProxy !== false;
