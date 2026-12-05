@@ -102,7 +102,12 @@ function sendJson(res, status, data) {
 
 function isAllowedLocalOrigin(req) {
   const origin = String(req.headers?.origin || "").trim();
-  if (!origin || origin === "null") return true;
+  const isWrite = !["GET", "HEAD", "OPTIONS"].includes(String(req.method || "GET").toUpperCase());
+  if (!origin) return true;
+  if (origin === "null") {
+    // 防止恶意网页通过 <iframe sandbox> 发出 Origin: null 的本地 CSRF POST
+    return !isWrite;
+  }
   try {
     const u = new URL(origin);
     if (u.protocol === "plugin:" || u.protocol === "vscode-webview:") return true;
@@ -111,6 +116,20 @@ function isAllowedLocalOrigin(req) {
   } catch {
     return false;
   }
+}
+
+function hasSafePostHeader(req) {
+  const ct = String(req.headers?.["content-type"] || "").toLowerCase();
+  if (ct.includes("application/json")) return true;
+  if (
+    req.headers["x-sidecar-token"] ||
+    req.headers["x-codeium-sidecar-token"] ||
+    req.headers["x-antigravity-token"] ||
+    req.headers["x-requested-with"]
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function safeTokenEqual(a, b) {
@@ -340,6 +359,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "POST") {
+      if (!hasSafePostHeader(req)) {
+        sendJson(res, 403, { ok: false, error: "Forbidden: POST requires application/json or sidecar header" });
+        return;
+      }
       const maxBytes = (pathname === "/api/chat/save-paste-image" || pathname === "/api/chat/upload-drop") ? 24 * 1024 * 1024 : 1024 * 1024;
       const body = await readBody(req, maxBytes);
 

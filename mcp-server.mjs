@@ -215,10 +215,12 @@ async function handleToolCall(name, args = {}) {
       let liveDomReport = null;
       if (acc?.port) {
         try {
-          const targets = await browser.listTargets(acc.port, 1200);
-          const pageTarget = Array.isArray(targets)
-            ? targets.find((t) => t?.type === "page" && t?.webSocketDebuggerUrl && /gemini\.google\.com/i.test(String(t.url || "")))
-            : null;
+          const probe = await browser.probeCdp(acc.port);
+          const targets = Array.isArray(probe?.targets) ? probe.targets : [];
+          const pageTarget = targets.find((t) => t?.type === "page" && t?.webSocketDebuggerUrl && /gemini\.google\.com/i.test(String(t.url || "")));
+          if (probe?.alive) {
+            browserRunning = true;
+          }
           if (pageTarget) {
             browserRunning = true;
             const cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
