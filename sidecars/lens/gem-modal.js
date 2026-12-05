@@ -60,9 +60,7 @@ window.GemModal = (() => {
         toastFn?.("已在独立浏览器窗打开");
       } catch (e) { toastFn?.(e.message); }
     });
-    backdrop?.addEventListener("click", (e) => {
-      if (e.target === backdrop) close();
-    });
+    // 禁止点击遮罩误关弹窗（防止框选文字拖出窗口时误关）
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && currentKey) close();
     });
