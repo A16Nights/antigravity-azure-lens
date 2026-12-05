@@ -33,6 +33,15 @@
 
 **苍蓝星瞳——多账号 Gemini 网页副脑**（Azure Lens）是面向 **Google Antigravity 2.35+** 的零第三方依赖原生侧栏与 MCP 副脑插件。它为每个 Google 账号分配物理隔离的真实 Chrome/Edge 浏览器 Profile 与独立 CDP 端口，在 Antigravity 侧栏中 **1:1 复刻原生 Material Design 3 Gemini 对话体验**，并实现 **Live / Worker 双标签页物理隔离**——让你在前台流畅直聊的同时，Antigravity 主脑也能在独立后台标签页静默上传本机代码/文档/PDF/图片，借助不同 Google 账号的 Gemini 订阅额度完成联网调研、Deep Research 深度研究与跨视角审阅。
 
+> [!IMPORTANT]
+> **关于 Antigravity 官方 3 分钟（`180s`）MCP 超时计时器的注意事项**：
+> Google Antigravity 宿主 `language_server`（Windows 下位于 `resources/bin/language_server.exe`）对单次 MCP 工具调用内置了硬编码的 **3 分钟（`3m0s` / `180s`）超时限制**（超时会直接报错 `MCP tool call to server ... timed out after 3m0s`）。
+>
+> - **可能遇到的问题**：通过 `lens_ask` / `lens_batch_ask` 进行复杂深度推理（`Neon` / 任务模式）、多文件上传审阅或 **Deep Research** 深度研究时，Gemini 网页端的生成耗时经常会超过 3 分钟；一旦撞上官方计时器，Antigravity 会单方面提前断开并报错，导致主脑拿不到最终结论（即使后台网页端其实仍在继续生成）。
+> - **如何避免**：
+>   - **保守做法（不改宿主）**：耗时较长的 Deep Research 或超长深度分析建议直接在星瞳侧栏前台发起，或将大问题拆分为多个较短的子问题分批通过 `lens_ask` 派发。
+>   - **彻底解除限制（放宽宿主计时器）**：若希望 MCP 副脑直接跑长耗时任务，需要放宽 Antigravity 宿主 `language_server` 内的 180 秒硬编码超时（例如调整至 `600s` / 10 分钟）。可在关闭 Antigravity 并**做好原文件备份**后，通过唯一报错字符串 `"MCP tool call to server %q timed out after %s"` 的代码交叉引用（xref）定位其前方相邻的两处 64 位纳秒立即数（`180_000_000_000` ns，分别用于 `context.WithTimeout` 计时与报错文本格式化），将这 16 字节原地替换为目标秒数对应的纳秒值（不改变文件长度；Antigravity 每次版本更新覆盖 `language_server` 后需重新修改）。
+
 <table>
 <tr>
 <td width="50%" valign="top">

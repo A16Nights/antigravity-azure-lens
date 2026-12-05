@@ -33,6 +33,15 @@
 
 **Azure Lens — Multi-Account Gemini Sidekick** is a zero-dependency native sidebar & MCP plugin for **Google Antigravity 2.35+**. Each Google account slot runs inside its own physically isolated Chromium browser profile and CDP port. Inside Antigravity, it delivers a **1:1 Material Design 3 Gemini chat experience** with **Live / Worker dual-tab physical isolation**—so you can chat interactively in the sidebar while Antigravity's main agent silently uploads local files, runs web research, or triggers Deep Research in a separate background tab using any connected Google account subscription.
 
+> [!IMPORTANT]
+> **Note on Antigravity's Built-in 3-Minute (`180s`) MCP Tool Timeout**:
+> Google Antigravity's host `language_server` (on Windows: `resources/bin/language_server.exe`) enforces a hardcoded **3-minute (`3m0s` / `180s`) timeout** per MCP tool call (failing with `MCP tool call to server ... timed out after 3m0s`).
+>
+> - **Impact**: When running heavy reasoning (`Neon` / Task mode), multi-file reviews, or **Deep Research** via `lens_ask` / `lens_batch_ask`, Gemini Web responses frequently exceed 3 minutes. Once the official timer expires, Antigravity aborts the tool call and drops the result—even though the background browser tab may still be generating normally.
+> - **How to avoid it**:
+>   - **Without modifying Antigravity**: Run long Deep Research sessions directly in the foreground Azure Lens sidebar, or split large queries into smaller `lens_ask` calls that finish within 3 minutes.
+>   - **Raise the host timeout**: To let long-running MCP calls complete uninterrupted, you need to raise the hardcoded `180s` limit inside `language_server` (e.g., to `600s` / 10 minutes). After closing Antigravity and **backing up the original binary**, locate the unique xref to `"MCP tool call to server %q timed out after %s"` and patch the two adjacent 64-bit nanosecond immediates (`180_000_000_000` ns, used for `context.WithTimeout` and error formatting) in place (16 bytes total, same file size). Note that Antigravity updates overwrite `language_server`, so the adjustment must be re-applied after updates.
+
 <table>
 <tr>
 <td width="50%" valign="top">
