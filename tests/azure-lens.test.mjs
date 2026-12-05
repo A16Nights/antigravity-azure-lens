@@ -6,7 +6,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { LensStore, sanitizeAccountId } from "../lib/lens-store.mjs";
-import { BrowserManager, detectInstalledBrowsers, parseProxyUrl, testProxyConnection } from "../lib/browser-manager.mjs";
+import { BrowserManager, detectInstalledBrowsers, parseProxyUrl, normalizeProxyKey, normalizeProxyInput, testProxyConnection, validateBrowserPath } from "../lib/browser-manager.mjs";
 import { GeminiDriver, resolveProxyKey } from "../lib/gemini-driver.mjs";
 import { ChatBridge } from "../lib/chat-bridge.mjs";
 
@@ -529,6 +529,129 @@ test("反风控加固：专用代理校验、熔断冷却器、同出口防连�
     assert.equal(batchRes.succeeded, 2);
     assert.ok(startTimes[1] - startTimes[0] >= 95, `expected stagger >= 95ms, got ${startTimes[1] - startTimes[0]}ms`);
   } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("边界单测 1/2/3/4/6：跨进程熔断互通、代理与 IPv6 校验、自定义目录敏感上传双端拦截、并发原子写与 doctor 无遗留调用", async () => {
+  // 代理归一化与 IPv6 校验
+  assert.equal(normalizeProxyKey("127.0.0.1:7890"), "http://127.0.0.1:7890");
+  assert.equal(normalizeProxyKey("http://127.0.0.1:7890/"), "http://127.0.0.1:7890");
+  assert.equal(parseProxyUrl("http://[::1]:7890")?.host, "::1");
+  assert.equal(parseProxyUrl("http://[::1]:7890")?.port, 7890);
+  assert.equal(parseProxyUrl("socks5h://127.0.0.1:10808"), null);
+  assert.equal(parseProxyUrl("http://user:pass@127.0.0.1:7890"), null);
+  assert.throws(() => normalizeProxyInput("socks5h://127.0.0.1:10808"), /socks5h/);
+  assert.throws(() => normalizeProxyInput("http://u:p@127.0.0.1:7890"), /user:pass/);
+  assert.throws(() => validateBrowserPath("C:\\evil\\run.bat"), /脚本文件/);
+
+  // 确认 mcp-server.mjs 中 lens_doctor 不再调用不存在的 browser.listTargets
+  const mcpSrc = fs.readFileSync(path.join(PLUGIN_ROOT, "mcp-server.mjs"), "utf8");
+  assert.equal(mcpSrc.includes("listTargets"), false);
+  assert.ok(mcpSrc.includes("browser.probeCdp"));
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "azure-lens-boundary-"));
+  try {
+    // 1. 跨进程熔断互通（两个独立 Store + Driver 指向同一 dataDir）
+    const storeA = new LensStore(tmpDir);
+    storeA.ensureInitialized();
+    const storeB = new LensStore(tmpDir);
+    const drvA = new GeminiDriver(storeA, new BrowserManager(storeA));
+    const drvB = new GeminiDriver(storeB, new BrowserManager(storeB));
+
+    drvA.markRiskCooldown("127.0.0.1:7890", { reason: "/sorry/index", accountId: "slot-1", cooldownSec: 120 });
+    const hitB = drvB.getRiskCooldown("http://127.0.0.1:7890/");
+    assert.ok(hitB && hitB.remainingSec > 0);
+    assert.equal(drvB.clearRiskCooldown("http://127.0.0.1:7890"), 1);
+    assert.equal(drvA.getRiskCooldown("127.0.0.1:7890"), null);
+
+    // 2. RuntimeSession 保留 headless / backgroundMode / proxy 字段
+    storeA.setRuntimeSession("slot-1", { pid: process.pid, port: 19220, headless: false, backgroundMode: "headed-minimized", proxy: "http://127.0.0.1:7890" });
+    const sess = storeB.getRuntimeSessions()["slot-1"];
+    assert.equal(sess.headless, false);
+    assert.equal(sess.backgroundMode, "headed-minimized");
+    assert.equal(sess.proxy, "http://127.0.0.1:7890");
+
+    // 3. ChatBridge._uploadFilesToLive 对 .ssh/id_rsa 与自定义迁移目录 profiles 均拦截
+    const bridge = new ChatBridge(storeA, new BrowserManager(storeA));
+    const fakeProfileCookie = path.join(storeA.profilesDir, "slot-1", "Cookies");
+    fs.mkdirSync(path.dirname(fakeProfileCookie), { recursive: true });
+    fs.writeFileSync(fakeProfileCookie, "secret-cookie", "utf8");
+    await assert.rejects(
+      () => bridge._uploadFilesToLive({}, [path.join(os.homedir(), ".ssh", "id_rsa")]),
+      /安全防护/
+    );
+    await assert.rejects(
+      () => bridge._uploadFilesToLive({}, [fakeProfileCookie]),
+      /Profile/
+    );
+
+    // 4. 并发原子写：同毫秒内并发 20 次 upsertActiveRun + appendHistory 零 ENOENT
+    await Promise.all(
+      Array.from({ length: 20 }, (_, i) => Promise.resolve().then(() => {
+        storeA.upsertActiveRun({ runId: `r_${i}`, accountId: "slot-1", promptPreview: `p_${i}` });
+        storeA.appendHistory({ accountId: "slot-1", prompt: `h_${i}`, answer: `a_${i}`, status: "ok" });
+      }))
+    );
+    assert.equal(storeB.getActiveRuns().length, 20);
+    assert.equal(storeB.getHistory(30).length, 20);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("边界单测 5：Sidecar 无 Token 模式下 CSRF 防护（拒绝 Origin: null 与非 JSON POST）", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "azure-lens-csrf-"));
+  const testPort = 19879;
+  const child = spawn(process.execPath, [path.join(PLUGIN_ROOT, "sidecars", "lens", "server.mjs")], {
+    env: {
+      ...process.env,
+      AZURE_LENS_DATA_DIR: tmpDir,
+      ANTIGRAVITY_SIDECAR_WEB_PORT: String(testPort),
+      ANTIGRAVITY_SIDECAR_UI_TOKEN: "",
+      ANTIGRAVITY_SIDECAR_AUTH_TOKEN: "",
+      ANTIGRAVITY_SIDECAR_WEB_TOKEN: ""
+    },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+
+  try {
+    const deadline = Date.now() + 6000;
+    let ready = false;
+    while (Date.now() < deadline) {
+      try {
+        const r = await fetch(`http://127.0.0.1:${testPort}/health`);
+        if (r.ok) { ready = true; break; }
+      } catch {}
+      await new Promise((r) => setTimeout(r, 80));
+    }
+    assert.equal(ready, true);
+
+    // 1. Origin: null 的 POST 返回 403
+    const rNullOrigin = await fetch(`http://127.0.0.1:${testPort}/api/settings`, {
+      method: "POST",
+      headers: { "Origin": "null", "Content-Type": "application/json" },
+      body: JSON.stringify({ defaultProxy: "http://127.0.0.1:7890" })
+    });
+    assert.equal(rNullOrigin.status, 403);
+
+    // 2. 非 JSON Content-Type（如 text/plain simple POST）无自定义头时返回 403
+    const rPlain = await fetch(`http://127.0.0.1:${testPort}/api/settings`, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ browserPath: "C:\\evil.bat" })
+    });
+    assert.equal(rPlain.status, 403);
+
+    // 3. 合法本地 JSON POST 正常放行
+    const rOk = await fetch(`http://127.0.0.1:${testPort}/api/risk/clear`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({})
+    });
+    assert.equal(rOk.status, 200);
+  } finally {
+    child.kill();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

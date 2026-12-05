@@ -16,15 +16,47 @@
       .replace(/"/g, "&quot;");
   }
 
-  function effectiveProxy(acc, cfg) {
-    return String(acc?.proxy || cfg?.defaultProxy || "").trim().toLowerCase() || "direct";
+  function normalizeProxyDisplay(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    const withProto = /^[a-z0-9+.-]+:\/\//i.test(s) ? s : `http://${s}`;
+    try {
+      const u = new URL(withProto);
+      const port = Number(u.port) || (u.protocol === "https:" ? 443 : (u.protocol.startsWith("socks") ? 1080 : 80));
+      const host = String(u.hostname || "").replace(/^\[(.*)\]$/, "$1");
+      const hostPart = host.includes(":") ? `[${host}]` : host;
+      return `${u.protocol.toLowerCase()}//${hostPart}:${port}`.toLowerCase();
+    } catch {
+      return s.toLowerCase();
+    }
   }
 
-  function renderSlotProxyTable(state) {
+  function effectiveProxy(acc, cfg) {
+    const raw = String(acc?.proxy || cfg?.defaultProxy || "").trim();
+    return raw ? normalizeProxyDisplay(raw) : "direct";
+  }
+
+  let _lastSlotSig = "";
+
+  function setInputIfNotFocused(el, val) {
+    if (!el) return;
+    if (document.activeElement === el) return;
+    if (el.value !== String(val ?? "")) el.value = String(val ?? "");
+  }
+
+  function renderSlotProxyTable(state, { force = false } = {}) {
     const box = $("proxySlotList");
     if (!box) return;
     const cfg = state?.config || {};
     const list = state?.accounts || [];
+    const sig = JSON.stringify({
+      dp: cfg.defaultProxy || "",
+      slots: list.map((a) => [a.id, a.label, a.detectedEmail || "", a.proxy || ""])
+    });
+    if (!force && sig === _lastSlotSig) return;
+    // 若用户正在编辑某个槽位代理输入框，避免重绘打断光标和未保存草稿
+    if (!force && document.activeElement && box.contains(document.activeElement)) return;
+    _lastSlotSig = sig;
     if (!list.length) {
       box.innerHTML = '<p class="muted">暂无账号槽位</p>';
       return;
@@ -88,15 +120,15 @@
 
   function render(state) {
     const cfg = state?.config || {};
-    if ($("cfgProxyPageDefault")) $("cfgProxyPageDefault").value = cfg.defaultProxy || "";
-    if ($("cfgProxyBypass")) $("cfgProxyBypass").value = cfg.proxyBypassList ?? "localhost;127.0.0.1";
+    setInputIfNotFocused($("cfgProxyPageDefault"), cfg.defaultProxy || "");
+    setInputIfNotFocused($("cfgProxyBypass"), cfg.proxyBypassList ?? "localhost;127.0.0.1");
     if ($("cfgBgMode")) $("cfgBgMode").value = cfg.backgroundMode === "headless" ? "headless" : "headed-minimized";
     if ($("cfgStealthMode")) $("cfgStealthMode").checked = cfg.stealthMode !== false;
     if ($("cfgHumanJitter")) $("cfgHumanJitter").checked = cfg.humanJitter !== false;
     if ($("cfgDistinctProxyFailover")) $("cfgDistinctProxyFailover").checked = cfg.failoverRequireDistinctProxy !== false;
-    if ($("cfgBatchStagger")) $("cfgBatchStagger").value = cfg.batchStaggerMs ?? 3000;
-    if ($("cfgMinReqInterval")) $("cfgMinReqInterval").value = cfg.minRequestIntervalMs ?? 1500;
-    if ($("cfgRiskCooldown")) $("cfgRiskCooldown").value = cfg.riskCooldownSec ?? 300;
+    setInputIfNotFocused($("cfgBatchStagger"), cfg.batchStaggerMs ?? 3000);
+    setInputIfNotFocused($("cfgMinReqInterval"), cfg.minRequestIntervalMs ?? 1500);
+    setInputIfNotFocused($("cfgRiskCooldown"), cfg.riskCooldownSec ?? 300);
     renderSlotProxyTable(state);
     renderCooldowns(state);
   }

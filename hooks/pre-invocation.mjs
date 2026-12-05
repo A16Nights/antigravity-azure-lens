@@ -65,7 +65,7 @@ async function main() {
 
     const active = store.resolveAccount("") || accounts[0];
     const defaultTier = String(cfg.defaultModelHint || "Neon").trim() || "Neon";
-    const maxConc = Math.max(1, Math.min(6, Number(cfg.maxConcurrencyPerAccount) || 4));
+    const maxConc = Math.max(1, Math.min(6, Number(cfg.maxConcurrencyPerAccount) || 2));
 
     const msg =
       `[苍蓝星瞳 · 同级副脑提醒] 本机已就绪星瞳槽位「${active.label}」（默认任务档位 ${defaultTier}，单账号支持最多 ${maxConc} 路独立标签页并行）。` +

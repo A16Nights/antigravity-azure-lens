@@ -163,11 +163,13 @@ const TOOLS = [
             properties: {
               prompt: { type: "string", description: "提问或深度分析指令" },
               account: { type: "string", description: "可选：指定账号槽位；留空默认在当前激活账号的独立标签页中并行执行" },
+              chatUrl: { type: "string", description: "可选：继续某条已有 Gemini 对话链接" },
               files: { type: "array", items: { type: "string" }, description: "可选：本机文件绝对路径数组" },
               mode: { type: "string", enum: ["default", "deep_research"] },
               workMode: { type: "string", enum: ["task", "chat"], description: "可选：task（任务）或 chat（对话）" },
               modelHint: { type: "string", description: "可选：模型档位（Neon / Hydrogen / Carbon[仅 Ultra]）；留空默认 Neon" },
-              thinkingLevel: { type: "string", enum: ["低", "中", "高"], description: "可选：仅 chat 模式有效" }
+              thinkingLevel: { type: "string", enum: ["低", "中", "高"], description: "可选：仅 chat 模式有效" },
+              timeoutSec: { type: "number", description: "可选：单任务超时秒数" }
             },
             required: ["prompt"]
           }
@@ -337,7 +339,7 @@ async function handleMessage(msg) {
           result: {
             protocolVersion: params?.protocolVersion || PROTOCOL_VERSION,
             capabilities: { tools: {} },
-            serverInfo: { name: "azure-lens", version: "1.0.3" }
+            serverInfo: { name: "azure-lens", version: "1.0.6" }
           }
         });
         return;

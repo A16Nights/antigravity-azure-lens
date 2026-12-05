@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import http from "node:http";
 import crypto from "node:crypto";
 import { execFile, spawn } from "node:child_process";
@@ -8,6 +9,7 @@ import { LensStore, getLensStorageInfo, migrateLensStorage, resetLensStorage } f
 import { BrowserManager, detectInstalledBrowsers, testProxyConnection } from "../../lib/browser-manager.mjs";
 import { GeminiDriver } from "../../lib/gemini-driver.mjs";
 import { ChatBridge } from "../../lib/chat-bridge.mjs";
+import { pruneTempCacheDir } from "../../lib/cache-gc.mjs";
 import { checkGithubUpdate, readPluginVersion } from "../../lib/update-checker.mjs";
 import {
   isLeftSidebarEnabled,
@@ -473,9 +475,15 @@ const server = http.createServer(async (req, res) => {
       if (pathname === "/api/chat/save-paste-image") {
         const b64 = String(body.base64 || "").replace(/^data:image\/[a-z0-9+.-]+;base64,/i, "");
         if (!b64) { sendJson(res, 400, { ok: false, error: "缺少图片数据" }); return; }
-        const ext = (String(body.ext || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png").slice(0, 6);
+        const rawExt = String(body.ext || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const ALLOWED_IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "gif", "bmp"]);
+        const ext = ALLOWED_IMAGE_EXTS.has(rawExt) ? rawExt : "png";
         const dir = path.join(store.dataDir, "paste-cache");
         fs.mkdirSync(dir, { recursive: true });
+        try {
+          pruneTempCacheDir(dir);
+          pruneTempCacheDir(path.join(os.tmpdir(), "azure-lens-uploads"));
+        } catch {}
         const filePath = path.join(dir, `paste_${Date.now()}_${crypto.randomBytes(2).toString("hex")}.${ext}`);
         fs.writeFileSync(filePath, Buffer.from(b64, "base64"));
         sendJson(res, 200, { ok: true, path: filePath });

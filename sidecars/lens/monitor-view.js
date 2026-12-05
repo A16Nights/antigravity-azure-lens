@@ -269,11 +269,15 @@ window.AzureLensMonitor = (() => {
           <div>
             <div class="run-section-head"><span>引用来源（${sources.length} 条）</span></div>
             <div class="mon-sources-list">
-              ${sources.map((src) => `
-                <a class="mon-source-chip" href="${esc(src.url || "#")}" target="_blank" rel="noopener noreferrer" title="${esc(src.url || src.title)}">
-                  🔗 ${esc(src.title || src.url)}
+              ${sources.map((src) => {
+                const rawUrl = String(src.url || "").trim();
+                const safeHref = /^https?:\/\//i.test(rawUrl) ? rawUrl : "#";
+                return `
+                <a class="mon-source-chip" href="${esc(safeHref)}" target="_blank" rel="noopener noreferrer" title="${esc(rawUrl || src.title)}">
+                  🔗 ${esc(src.title || rawUrl)}
                 </a>
-              `).join("")}
+              `;
+              }).join("")}
             </div>
           </div>
         ` : ""}

@@ -449,7 +449,7 @@
       modSel.value = matchedOpt ? matchedOpt.value : "Neon";
     }
     $("cfgDefaultThinking").value = cfg.defaultThinkingLevel || "";
-    $("cfgMaxConcurrency").value = cfg.maxConcurrencyPerAccount || 4;
+    $("cfgMaxConcurrency").value = cfg.maxConcurrencyPerAccount || 2;
     $("cfgTimeout").value = cfg.defaultTimeoutSec || 180;
     $("cfgDrTimeout").value = cfg.deepResearchTimeoutSec || 600;
     $("cfgMinimized").checked = cfg.launchMinimized !== false;
@@ -780,7 +780,7 @@
     const chip = ev.target.closest("button[data-bpath]");
     if (!chip) return;
     $("cfgBrowserPath").value = chip.dataset.bpath;
-    showToast("已填入浏览器路径，别忘了点保存");
+    autoSaveSettings("cfgBrowserPath");
   });
 
   $("btnChatAvoidWidget")?.addEventListener("click", async () => {
@@ -1052,6 +1052,7 @@
     }
   });
 
+  window.loadState = refreshState;
   window.AzureLensMonitor?.init({
     api,
     getState: () => state,
