@@ -30,6 +30,7 @@
       <button class="tab" data-tab="history">执行监控</button>
       <button class="tab" data-tab="accounts">账号槽位</button>
       <button class="tab" data-tab="bench">副脑派单</button>
+      <button class="tab" data-tab="proxy">代理与风控</button>
       <button class="tab" data-tab="settings">引擎设置</button>
     </nav>
 
@@ -162,7 +163,7 @@
               <span class="gm-menu-item-l"><span data-gm-ico="helpCircle"></span><span>帮助</span></span>
               <span class="gm-menu-item-arrow" data-gm-ico="chevronRight"></span>
             </button>
-            <button type="button" class="gm-pop-item" data-sact="settings"><span data-gm-ico="pinLoc"></span><span>位置与代理</span></button>
+            <button type="button" class="gm-pop-item" data-sact="proxy"><span data-gm-ico="pinLoc"></span><span>位置与代理</span></button>
             <button type="button" class="gm-pop-item" data-open-ext="https://myactivity.google.com/product/gemini"><span data-gm-ico="activityClock"></span><span>活动记录</span></button>
           </div>
           <!-- 独立固定层子菜单（彻底脱离 overflow-y: auto 裁切，悬浮与点击均可展开） -->
@@ -495,7 +496,86 @@
       </div>
     </section>
 
-    <!-- 5. 引擎设置页 -->
+    <!-- 5. 专用代理与反风控设置页 -->
+    <section id="tab-proxy" class="panel hidden">
+      <div class="card">
+        <h3>专用代理配置（全局 + 分槽位出口隔离）</h3>
+        <p class="muted" style="margin:-4px 0 12px;font-size:12px;">
+          留空时沿用系统网络/代理。后续若有更干净的专用节点，可在此配置全局专用代理，或为每个账号槽位分配不同端口以实现出口 IP 隔离。修改代理后点击下方「休眠全部浏览器」即可按新代理重启生效。
+        </p>
+        <div class="form-row">
+          <label>全局专用代理（支持 http:// / https:// / socks5://）</label>
+          <div class="proxy-inline-row">
+            <input id="cfgProxyPageDefault" type="text" placeholder="留空走系统默认网络，例如 http://127.0.0.1:7890 或 socks5://127.0.0.1:10808" />
+            <button type="button" id="btnTestGlobalProxy" class="btn btn-sm">测试连通</button>
+            <button type="button" id="btnClearGlobalProxy" class="btn btn-sm">清空</button>
+          </div>
+          <span id="globalProxyTestResult" class="muted" style="font-size:11.5px;margin-top:4px;display:inline-block;"></span>
+        </div>
+        <div class="form-row">
+          <label>代理绕过地址列表（<code>--proxy-bypass-list</code>，分号分隔）</label>
+          <input id="cfgProxyBypass" type="text" placeholder="localhost;127.0.0.1" />
+        </div>
+        <div class="form-row" style="margin-top:12px;">
+          <label>各账号槽位独立专用代理（留空自动继承上方全局代理）</label>
+          <div id="proxySlotList" class="proxy-slot-list"></div>
+        </div>
+        <div class="form-actions" style="margin-top:10px;">
+          <button type="button" id="btnRestartBrowsersForProxy" class="btn btn-sm">休眠全部浏览器（使新代理与隐身参数生效）</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>反风控与隐身调度策略</h3>
+        <div class="form-grid">
+          <div class="form-row">
+            <label>后台静默运行形态</label>
+            <select id="cfgBgMode" class="ctrl">
+              <option value="headed-minimized">真有头最小化窗口（推荐 · 完整桌面指纹更抗风控）</option>
+              <option value="headless">纯无头模式（--headless=new · 零任务栏图标但较易风控）</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>风控熔断冷却时长（秒，30~3600）</label>
+            <input id="cfgRiskCooldown" type="number" min="30" max="3600" value="300" />
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-row">
+            <label>批量并发启动错峰间隔（毫秒，0~15000）</label>
+            <input id="cfgBatchStagger" type="number" min="0" max="15000" step="250" value="3000" />
+          </div>
+          <div class="form-row">
+            <label>同出口最小请求间隔（毫秒，0~10000）</label>
+            <input id="cfgMinReqInterval" type="number" min="0" max="10000" step="250" value="1500" />
+          </div>
+        </div>
+        <div class="check-row">
+          <label><input id="cfgStealthMode" type="checkbox" checked /> 启用反自动化隐身特征（禁用 <code>AutomationControlled</code>、隐藏 <code>webdriver</code>、保留真实屏幕 DPR）</label>
+        </div>
+        <div class="check-row">
+          <label><input id="cfgHumanJitter" type="checkbox" checked /> 启用温和人类节奏抖动（导航、文本注入与并发排队自动加入小幅随机停顿）</label>
+        </div>
+        <div class="check-row">
+          <label><input id="cfgDistinctProxyFailover" type="checkbox" checked /> 同出口 IP 防连坐保护（触发 <code>/sorry/index</code> 安全验证时，禁止把同出口的备用账号也拖下水重试）</label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="mon-toolbar" style="margin-bottom:8px;">
+          <div class="mon-toolbar-left">
+            <h3 style="margin:0;">出口风控熔断状态</h3>
+            <p class="muted" style="margin:2px 0 0;font-size:12px;">触发 Google 异常流量验证时自动熔断同出口队列，手动在可视化窗口通过验证后会自动解除，也可在此立即重置。</p>
+          </div>
+          <div class="mon-toolbar-actions">
+            <button type="button" id="btnClearAllCooldowns" class="btn btn-sm">一键解除冷却</button>
+          </div>
+        </div>
+        <div id="riskCooldownList"></div>
+      </div>
+    </section>
+
+    <!-- 6. 引擎设置页 -->
     <section id="tab-settings" class="panel hidden">
       <div class="card">
         <h3>浏览器与后台运行设置</h3>
@@ -602,6 +682,7 @@
   <script src="/gem-sidebar.js"></script>
   <script src="/chat-view.js"></script>
   <script src="/monitor-view.js"></script>
+  <script src="/proxy-view.js"></script>
   <script src="/app.js"></script>
   <script src="/storage-card.js"></script>
 </body>

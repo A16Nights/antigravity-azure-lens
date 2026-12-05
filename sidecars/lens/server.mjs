@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { execFile, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { LensStore, getLensStorageInfo, migrateLensStorage, resetLensStorage } from "../../lib/lens-store.mjs";
-import { BrowserManager, detectInstalledBrowsers } from "../../lib/browser-manager.mjs";
+import { BrowserManager, detectInstalledBrowsers, testProxyConnection } from "../../lib/browser-manager.mjs";
 import { GeminiDriver } from "../../lib/gemini-driver.mjs";
 import { ChatBridge } from "../../lib/chat-bridge.mjs";
 import { checkGithubUpdate, readPluginVersion } from "../../lib/update-checker.mjs";
@@ -190,6 +190,7 @@ async function buildFullState() {
     accounts,
     browsers: detectInstalledBrowsers(),
     activeRuns: store.getActiveRuns(),
+    riskCooldowns: driver.listRiskCooldowns(),
     history: store.getHistory(60),
     sidebar: {
       enabled: isLeftSidebarEnabled(PLUGIN_ID),
@@ -226,6 +227,7 @@ const server = http.createServer(async (req, res) => {
       "/monitor.css": ["monitor.css", "text/css; charset=utf-8"],
       "/app.js": ["app.js", "application/javascript; charset=utf-8"],
       "/monitor-view.js": ["monitor-view.js", "application/javascript; charset=utf-8"],
+      "/proxy-view.js": ["proxy-view.js", "application/javascript; charset=utf-8"],
       "/chat-view.js": ["chat-view.js", "application/javascript; charset=utf-8"],
       "/gem-icons.js": ["gem-icons.js", "application/javascript; charset=utf-8"],
       "/gem-md.js": ["gem-md.js", "application/javascript; charset=utf-8"],
@@ -704,6 +706,19 @@ const server = http.createServer(async (req, res) => {
       if (pathname === "/api/history/clear") {
         store.clearHistory();
         sendJson(res, 200, { ok: true, history: [] });
+        return;
+      }
+
+      if (pathname === "/api/proxy/test") {
+        const targetProxy = String(body.proxy || "").trim();
+        const result = await testProxyConnection(targetProxy, Number(body.timeoutMs) || 4500);
+        sendJson(res, 200, { ok: true, test: result });
+        return;
+      }
+
+      if (pathname === "/api/risk/clear") {
+        const cleared = driver.clearRiskCooldown(String(body.proxyKey || "").trim());
+        sendJson(res, 200, { ok: true, cleared, riskCooldowns: driver.listRiskCooldowns() });
         return;
       }
 

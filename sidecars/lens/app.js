@@ -478,6 +478,7 @@
     renderAccounts();
     renderHistory();
     renderSettings();
+    window.AzureLensProxy?.render(state);
   }
 
   let latestUpdateInfo = null;
@@ -833,14 +834,23 @@
     const workMode = $("cfgDefaultWorkMode").value === "chat" ? "chat" : "task";
     const avoidRightWidget = Boolean($("cfgAvoidWidget")?.checked);
     const avoidRightOffsetPx = Math.max(80, Math.min(420, Number($("cfgAvoidOffset")?.value) || 185));
+    const defaultProxy = ($("cfgDefaultProxy")?.value ?? "").trim();
     return {
       browserPath: $("cfgBrowserPath").value.trim(),
-      defaultProxy: $("cfgDefaultProxy").value.trim(),
+      defaultProxy,
+      proxyBypassList: ($("cfgProxyBypass")?.value ?? "localhost;127.0.0.1").trim(),
+      backgroundMode: $("cfgBgMode")?.value === "headless" ? "headless" : "headed-minimized",
+      stealthMode: $("cfgStealthMode") ? $("cfgStealthMode").checked : true,
+      humanJitter: $("cfgHumanJitter") ? $("cfgHumanJitter").checked : true,
+      failoverRequireDistinctProxy: $("cfgDistinctProxyFailover") ? $("cfgDistinctProxyFailover").checked : true,
+      batchStaggerMs: Math.max(0, Math.min(15000, Number($("cfgBatchStagger")?.value ?? 3000) || 0)),
+      minRequestIntervalMs: Math.max(0, Math.min(10000, Number($("cfgMinReqInterval")?.value ?? 1500) || 0)),
+      riskCooldownSec: Math.max(30, Math.min(3600, Number($("cfgRiskCooldown")?.value ?? 300) || 300)),
       lockWorkMode,
       defaultWorkMode: workMode,
       defaultModelHint: $("cfgDefaultModel").value.trim(),
       defaultThinkingLevel: (!lockWorkMode || workMode === "chat") ? $("cfgDefaultThinking").value.trim() : "",
-      maxConcurrencyPerAccount: Math.max(1, Math.min(6, Number($("cfgMaxConcurrency").value) || 4)),
+      maxConcurrencyPerAccount: Math.max(1, Math.min(6, Number($("cfgMaxConcurrency").value) || 2)),
       defaultTimeoutSec: Number($("cfgTimeout").value) || 180,
       deepResearchTimeoutSec: Number($("cfgDrTimeout").value) || 600,
       launchMinimized: $("cfgMinimized").checked,
@@ -871,7 +881,26 @@
       case "cfgBrowserPath":
         return payload.browserPath ? "已更新「自定义浏览器路径」" : "已清空「自定义浏览器路径」（恢复自动探测）";
       case "cfgDefaultProxy":
-        return payload.defaultProxy ? `已将「全局默认代理」设为 ${payload.defaultProxy}` : "已清空「全局默认代理」（改走系统代理）";
+      case "cfgProxyPageDefault":
+        return payload.defaultProxy ? `已将「全局专用代理」设为 ${payload.defaultProxy}（休眠重启浏览器生效）` : "已清空「全局专用代理」（改走系统默认网络）";
+      case "cfgProxyBypass":
+        return `已更新「代理绕过列表」为 ${payload.proxyBypassList || "(空)"}`;
+      case "cfgBgMode":
+        return payload.backgroundMode === "headless"
+          ? "已将后台运行形态切为「纯无头模式 (--headless=new)」"
+          : "已将后台运行形态切为「真有头最小化窗口（推荐）」";
+      case "cfgStealthMode":
+        return payload.stealthMode ? "已开启「反自动化隐身特征」" : "已关闭「反自动化隐身特征」";
+      case "cfgHumanJitter":
+        return payload.humanJitter ? "已开启「人类节奏随机抖动」" : "已关闭「人类节奏随机抖动」";
+      case "cfgDistinctProxyFailover":
+        return payload.failoverRequireDistinctProxy ? "已开启「同出口 IP 防连坐保护」" : "已关闭「同出口 IP 防连坐保护」";
+      case "cfgBatchStagger":
+        return `已将「批量并发错峰间隔」设为 ${payload.batchStaggerMs} ms`;
+      case "cfgMinReqInterval":
+        return `已将「同出口最小请求间隔」设为 ${payload.minRequestIntervalMs} ms`;
+      case "cfgRiskCooldown":
+        return `已将「风控熔断冷却时长」设为 ${payload.riskCooldownSec} 秒`;
       case "cfgMaxConcurrency":
         return `已将「单账号最大并行会话数」设为 ${payload.maxConcurrencyPerAccount}`;
       case "cfgTimeout":
@@ -918,6 +947,7 @@
       syncBenchWorkModeUi();
       syncAppModeButton(cfg.appWindowMode);
       syncAvoidWidgetUi(cfg.avoidRightWidget, cfg.avoidRightOffsetPx);
+      window.AzureLensProxy?.render(state);
       showToast(describeSettingChange(changedId, cfg));
     } catch (e) {
       showToast(e.message || "保存失败");
@@ -933,17 +963,24 @@
   for (const id of [
     "cfgLockWorkMode", "cfgDefaultWorkMode", "cfgDefaultModel", "cfgDefaultThinking",
     "cfgMinimized", "cfgAutoStop", "cfgAppMode", "cfgAvoidWidget",
-    "cfgFailover", "cfgParallel", "cfgPerTurnReinforce"
+    "cfgFailover", "cfgParallel", "cfgPerTurnReinforce",
+    "cfgBgMode", "cfgStealthMode", "cfgHumanJitter", "cfgDistinctProxyFailover"
   ]) {
     $(id)?.addEventListener("change", () => { autoSaveSettings(id); });
   }
 
   // 所有文本与数字输入类设置：输入防抖自动保存，失焦/回车立即保存
   for (const id of [
-    "cfgBrowserPath", "cfgDefaultProxy", "cfgMaxConcurrency",
-    "cfgTimeout", "cfgDrTimeout", "cfgAvoidOffset"
+    "cfgBrowserPath", "cfgDefaultProxy", "cfgProxyPageDefault", "cfgProxyBypass",
+    "cfgMaxConcurrency", "cfgTimeout", "cfgDrTimeout", "cfgAvoidOffset",
+    "cfgBatchStagger", "cfgMinReqInterval", "cfgRiskCooldown"
   ]) {
     $(id)?.addEventListener("input", () => {
+      if (id === "cfgProxyPageDefault" && $("cfgDefaultProxy")) {
+        $("cfgDefaultProxy").value = $("cfgProxyPageDefault").value;
+      } else if (id === "cfgDefaultProxy" && $("cfgProxyPageDefault")) {
+        $("cfgProxyPageDefault").value = $("cfgDefaultProxy").value;
+      }
       if (id === "cfgAvoidOffset") {
         const on = Boolean($("cfgAvoidWidget")?.checked);
         const px = Math.max(80, Math.min(420, Number($("cfgAvoidOffset")?.value) || 185));
@@ -951,7 +988,14 @@
       }
       scheduleAutoSaveSettings(id, 300);
     });
-    $(id)?.addEventListener("change", () => { autoSaveSettings(id); });
+    $(id)?.addEventListener("change", () => {
+      if (id === "cfgProxyPageDefault" && $("cfgDefaultProxy")) {
+        $("cfgDefaultProxy").value = $("cfgProxyPageDefault").value;
+      } else if (id === "cfgDefaultProxy" && $("cfgProxyPageDefault")) {
+        $("cfgProxyPageDefault").value = $("cfgDefaultProxy").value;
+      }
+      autoSaveSettings(id);
+    });
   }
 
   $("benchWorkMode")?.addEventListener("change", syncBenchWorkModeUi);
@@ -1014,6 +1058,14 @@
     refreshState,
     showToast,
     switchTab
+  });
+
+  window.AzureLensProxy?.init({
+    api,
+    getState: () => state,
+    refreshState,
+    showToast,
+    autoSaveSettings
   });
 
   $("btnClearHistory").addEventListener("click", async () => {

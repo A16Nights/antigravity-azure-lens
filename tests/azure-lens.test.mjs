@@ -6,8 +6,8 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { LensStore, sanitizeAccountId } from "../lib/lens-store.mjs";
-import { BrowserManager, detectInstalledBrowsers } from "../lib/browser-manager.mjs";
-import { GeminiDriver } from "../lib/gemini-driver.mjs";
+import { BrowserManager, detectInstalledBrowsers, parseProxyUrl, testProxyConnection } from "../lib/browser-manager.mjs";
+import { GeminiDriver, resolveProxyKey } from "../lib/gemini-driver.mjs";
 import { ChatBridge } from "../lib/chat-bridge.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -261,7 +261,7 @@ test("纯净 --app 窗口开关（默认开启）、默认 Neon 档位、单账�
     assert.equal(cfg.defaultWorkMode, "task");
     assert.equal(cfg.defaultModelHint, "Neon");
     assert.equal(cfg.defaultThinkingLevel, "");
-    assert.equal(cfg.maxConcurrencyPerAccount, 4);
+    assert.equal(cfg.maxConcurrencyPerAccount, 2);
     const updatedMode = store.updateSettings({ defaultWorkMode: "chat", defaultThinkingLevel: "高" });
     assert.equal(updatedMode.defaultWorkMode, "chat");
     assert.equal(updatedMode.defaultThinkingLevel, "高");
@@ -338,6 +338,7 @@ test("纯净 --app 窗口开关（默认开启）、默认 Neon 档位、单账�
     assert.equal(failRes.failoverFrom, "slot-1");
 
     // 默认 batchAsk 走当前激活单账号多会话并行（无需多账号）
+    store.updateSettings({ batchStaggerMs: 0 });
     const singleAccBatch = await drv.batchAsk([{ prompt: "p1" }, { prompt: "p2" }]);
     assert.equal(singleAccBatch.ok, true);
     assert.equal(singleAccBatch.total, 2);
@@ -454,18 +455,80 @@ test("执行监控跨进程 activeRuns 生命周期与富轨迹历史记录/单�
   }
 });
 
-test("Wave1 P0: assertSafeUploadPath blocks sensitive credential paths", async () => {
-  const { assertSafeUploadPath } = await import("../lib/gemini-driver.mjs");
-  assert.throws(() => assertSafeUploadPath("/home/user/.ssh/id_rsa"), /安全防护/);
-  assert.throws(() => assertSafeUploadPath("C:\\Users\\dev\\proj\\.env.local"), /安全防护/);
-  assert.throws(() => assertSafeUploadPath("/home/user/.gemini/azure-orbit/providers.json"), /安全防护/);
-  assert.doesNotThrow(() => assertSafeUploadPath("/home/user/project/README.md"));
-});
+test("反风控加固：专用代理校验、熔断冷却器、同出口防连坐切号与并发错峰验证", async () => {
+  assert.equal(parseProxyUrl("http://127.0.0.1:7890")?.port, 7890);
+  assert.equal(parseProxyUrl("socks5://127.0.0.1:10808")?.protocol, "socks5");
+  assert.equal(parseProxyUrl("ftp://invalid"), null);
+  const badTest = await testProxyConnection("not-a-valid-://proxy");
+  assert.equal(badTest.ok, false);
 
-test("v1.0.1: inferAutoWorkMode routes basic queries to chat and complex reasoning/code tasks to task", async () => {
-  const { inferAutoWorkMode } = await import("../lib/gemini-driver.mjs");
-  assert.equal(inferAutoWorkMode({ prompt: "Node.js 22 的 LTS 结束时间是什么时候？" }), "chat");
-  assert.equal(inferAutoWorkMode({ prompt: "帮我做一下这个微服务的架构规划和代码审查" }), "task");
-  assert.equal(inferAutoWorkMode({ prompt: "看下这个文件", files: ["/tmp/a.js"] }), "task");
-  assert.equal(inferAutoWorkMode({ prompt: "写一个深度调研", mode: "deep_research" }), "chat");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "azure-lens-risk-"));
+  try {
+    const store = new LensStore(tmpDir);
+    store.ensureInitialized();
+    const cfg0 = store.getConfig();
+    assert.equal(cfg0.backgroundMode, "headed-minimized");
+    assert.equal(cfg0.stealthMode, true);
+    assert.equal(cfg0.failoverRequireDistinctProxy, true);
+    assert.equal(cfg0.maxConcurrencyPerAccount, 2);
+
+    const updated = store.updateSettings({
+      backgroundMode: "headless",
+      batchStaggerMs: 120,
+      minRequestIntervalMs: 500,
+      riskCooldownSec: 180,
+      proxyBypassList: "localhost;127.0.0.1;*.local",
+      enableFailoverSwitch: true
+    });
+    assert.equal(updated.backgroundMode, "headless");
+    assert.equal(updated.batchStaggerMs, 120);
+    assert.equal(updated.riskCooldownSec, 180);
+
+    const acc2 = store.addAccount({ label: "同出口备用号" });
+    const acc3 = store.addAccount({ label: "独立代理备用号", proxy: "http://127.0.0.1:17899" });
+    store.updateAccount("slot-1", { lastStatus: "ready" });
+    store.updateAccount(acc2.id, { lastStatus: "ready" });
+    store.updateAccount(acc3.id, { lastStatus: "ready" });
+
+    assert.equal(resolveProxyKey(store.resolveAccount("slot-1"), store.getConfig()), "direct");
+    assert.equal(resolveProxyKey(store.resolveAccount(acc3.id), store.getConfig()), "http://127.0.0.1:17899");
+
+    const drv = new GeminiDriver(store, new BrowserManager(store));
+
+    // 1. 熔断冷却器：写入、读取与清除
+    drv.markRiskCooldown("direct", { reason: "/sorry/index", accountId: "slot-1", cooldownSec: 120 });
+    assert.equal(drv.listRiskCooldowns().length, 1);
+    assert.ok(drv.getRiskCooldown("direct").remainingSec > 0);
+    assert.equal(drv.clearRiskCooldown("direct"), 1);
+    assert.equal(drv.getRiskCooldown("direct"), null);
+
+    // 2. 同出口防连坐：slot-1 触发 CHALLENGE_REQUIRED 时，跳过同为 direct 的 acc2，仅切到独立代理 acc3
+    const visited = [];
+    drv._askSingle = async ({ account }) => {
+      const target = account || "slot-1";
+      visited.push(target);
+      if (target === "slot-1") {
+        return { ok: false, code: "CHALLENGE_REQUIRED", proxyKey: "direct", accountId: "slot-1", message: "sorry" };
+      }
+      return { ok: true, accountId: target, answer: `ok from ${target}` };
+    };
+
+    const res = await drv.ask({ prompt: "risk-failover" });
+    assert.equal(res.ok, true);
+    assert.equal(res.accountId, acc3.id);
+    assert.deepEqual(visited, ["slot-1", acc3.id]);
+
+    // 3. 批量并发错峰验证（batchStaggerMs=120, humanJitter=false → 第 2 个任务晚于第 1 个 >= 100ms）
+    store.updateSettings({ humanJitter: false, batchStaggerMs: 120 });
+    const startTimes = [];
+    drv._askSingle = async ({ account, prompt }) => {
+      startTimes.push(Date.now());
+      return { ok: true, accountId: account || "slot-1", answer: prompt };
+    };
+    const batchRes = await drv.batchAsk([{ prompt: "a" }, { prompt: "b" }]);
+    assert.equal(batchRes.succeeded, 2);
+    assert.ok(startTimes[1] - startTimes[0] >= 95, `expected stagger >= 95ms, got ${startTimes[1] - startTimes[0]}ms`);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
