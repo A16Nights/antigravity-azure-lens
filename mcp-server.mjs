@@ -201,7 +201,7 @@ const TOOLS = [
               prompt: { type: "string", description: "提问或深度分析指令" },
               account: { type: "string", description: "可选：指定账号槽位；留空默认在当前激活账号的独立标签页中并行执行" },
               chatUrl: { type: "string", description: "可选：继续某条已有 Gemini 对话链接" },
-chatTitle: { type: "string", description: "可选：网页端已有历史会话的标题或关键词（如『蓝汐审查』『苍蓝星瞳』），自动在云端历史会话中定位该专属会话并续聊；与 chatUrl 二选一" },
+              chatTitle: { type: "string", description: "可选：网页端已有历史会话的标题或关键词（如『蓝汐审查』『苍蓝星瞳』），自动在云端历史会话中定位该专属会话并续聊；与 chatUrl 二选一" },
               files: { type: "array", items: { type: "string" }, description: "可选：本机文件绝对路径数组" },
               mode: { type: "string", enum: ["default", "image", "video", "music", "canvas", "deep_research", "google_search", "guided_learning"], description: "可选：工具模式，见 lens_ask" },
               tool: { type: "string", description: "可选：任意自定义网页工具名" },
@@ -245,6 +245,9 @@ async function handleToolCall(name, args = {}) {
         chatUrl: args.chatUrl || "",
         chatTitle: args.chatTitle || "",
         mode: args.mode || "default",
+        tool: args.tool || "",
+        saveMediaDir: args.saveMediaDir || "",
+        downloadMedia: args.downloadMedia !== false,
         workMode: args.workMode || "",
         modelHint: args.modelHint || "",
         thinkingLevel: args.thinkingLevel || "",
@@ -392,7 +395,7 @@ async function handleMessage(msg) {
           result: {
             protocolVersion: params?.protocolVersion || PROTOCOL_VERSION,
             capabilities: { tools: {} },
-            serverInfo: { name: "azure-lens", version: "1.0.7" }
+            serverInfo: { name: "azure-lens", version: "1.1.0" }
           }
         });
         return;
