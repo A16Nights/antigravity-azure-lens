@@ -588,6 +588,9 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (pathname === "/api/settings") {
+        if (body && typeof body.hiddenChatKeywords === "string") {
+          body.hiddenChatKeywords = String(body.hiddenChatKeywords).split(/[,，\n]/);
+        }
         const cfg = store.updateSettings(body);
         sendJson(res, 200, { ok: true, config: cfg });
         return;

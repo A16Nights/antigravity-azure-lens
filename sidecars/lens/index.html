@@ -21,7 +21,7 @@
         <button id="btnRefresh" class="btn btn-sm btn-icon" title="刷新槽位与状态">↻</button>
         <button id="btnStopAll" class="btn btn-sm" title="关闭全部托管浏览器释放内存">休眠全部</button>
         <button id="btnThemeToggle" class="btn btn-sm btn-icon" title="切换明暗主题">🌙</button>
-        <button id="agy-upd-btn" type="button" class="btn btn-sm ver-pill" title="苍蓝星瞳 v1.1.0">v1.1.0</button>
+        <button id="agy-upd-btn" type="button" class="btn btn-sm ver-pill" title="苍蓝星瞳 v1.1.1">v1.1.1</button>
       </div>
     </header>
 
@@ -665,6 +665,17 @@
         </div>
         <div class="check-row">
           <label><input id="cfgPerTurnReinforce" type="checkbox" checked /> 外接自定义模型每轮轻量提醒（PreInvocation 自动提示深度分析可并行调用星瞳 Neon 副脑，原生模型自动跳过）</label>
+        </div>
+        <div class="privacy-block" id="cloudChatPrivacyBlock">
+          <div class="privacy-title">云端历史会话隐私控制</div>
+          <div class="check-row">
+            <label><input id="setAllowCloudChatRead" type="checkbox" checked /> 允许 MCP 读取云端历史会话（开启后可调用 <code>lens_list_chats</code> / <code>lens_read_chat</code> 与 <code>chatTitle</code> 续聊；关闭后立即拦截，仅允许常规问答）</label>
+          </div>
+          <div class="form-row">
+            <label for="setHiddenChatKeywords">隐藏敏感会话关键词</label>
+            <textarea id="setHiddenChatKeywords" class="ctrl" rows="2" placeholder="支持中英文逗号或换行分隔，例如：银行, 密码, 隐私（命中任意关键词的云端会话标题会在列表、匹配与读取时自动隐藏，最多 50 条）"></textarea>
+          </div>
+          <div id="hiddenKeywordsPreview" class="keyword-preview" aria-live="polite"></div>
         </div>
         <div class="form-actions" style="justify-content:center;">
           <span id="dataDirLabel" class="muted" style="font-size:11.5px;"></span>

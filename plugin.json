@@ -1,7 +1,7 @@
 {
   "name": "azure-lens",
   "displayName": "苍蓝星瞳——多账号 Gemini 网页副脑",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "苍蓝星瞳——多账号 Gemini 网页副脑（Azure Lens）：零第三方依赖，1:1 原生侧栏 Gemini 对话体验（双态窄轨侧栏、+ 级联工具、宽窄屏文件/引用预览、免跳转内部弹窗、右下角挂件避让），双标签页物理隔离、多账号独立 Profile 自动检测与 2x 高清头像缓存，并支持 Antigravity MCP 静默上传文件、全功能网页工具（画图/视频/音乐/Canvas/Deep Research/Google 搜索/引导学习 + 工具透传）、多媒体落盘，以及云端历史会话读写与按标题续聊（内置隐私开关，可关闭云端读取并按关键词隐藏敏感会话）。",
   "logo": "assets/logo.svg",
   "author": {

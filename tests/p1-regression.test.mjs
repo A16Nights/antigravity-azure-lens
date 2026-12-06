@@ -120,7 +120,8 @@ test("P1: mcp-server lens_ask 透传 tool/saveMediaDir/downloadMedia", () => {
   for (const s of ['tool: args.tool || ""', 'saveMediaDir: args.saveMediaDir || ""', "downloadMedia: args.downloadMedia !== false"]) {
     assert.ok(block.includes(s), `lens_ask 应透传: ${s}`);
   }
-  assert.ok(src.includes('version: "1.1.0"'), "serverInfo.version 应为 1.1.0");
+  const pkg = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.ok(src.includes(`version: "${pkg.version}"`), `serverInfo.version 应与 package.json (${pkg.version}) 一致`);
 });
 
 test("P1: listWebChats 过滤 hiddenChatKeywords 后 total 不含隐藏会话数", () => {
@@ -142,4 +143,78 @@ test("P1: listWebChats 过滤 hiddenChatKeywords 后 total 不含隐藏会话数
   assert.ok(/matched:\s*conversations\.length/.test(block), "matched 应基于过滤后的列表");
   assert.ok(block.indexOf("filterHiddenConversations") < block.indexOf("slice(0"), "必须先过滤再 limit 截断");
   assert.ok(block.includes("getRiskCooldown") && block.includes("_withLaunchLock") && block.includes("_applyStealth") && block.includes("markRiskCooldown"), "应接入反风控与启动锁");
+});
+
+test("P1: index.html 为 UTF-8 无 BOM 且包含云端隐私控件与 v1.1.1", () => {
+  const buf = fs.readFileSync(new URL("../sidecars/lens/index.html", import.meta.url));
+  assert.equal(buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf, false, "不应包含 UTF-8 BOM");
+  const html = buf.toString("utf8");
+  assert.ok(html.includes("苍蓝星瞳"), "应包含「苍蓝星瞳」且无乱码");
+  assert.ok(html.includes("setAllowCloudChatRead"), "应包含 setAllowCloudChatRead 开关");
+  assert.ok(html.includes("setHiddenChatKeywords"), "应包含 setHiddenChatKeywords 输入框");
+  assert.ok(html.includes("hiddenKeywordsPreview"), "应包含 hiddenKeywordsPreview 预览容器");
+  assert.ok(html.includes("v1.1.1"), "版本号应更新为 v1.1.1");
+  assert.equal(html.includes("\uFFFD"), false, "不应包含乱码替换符 U+FFFD");
+});
+
+test("P1: Sidecar POST /api/settings 可持久化云端隐私配置并读回", async () => {
+  const { spawn } = await import("node:child_process");
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "azure-lens-p1-"));
+  const port = 30000 + Math.floor(Math.random() * 20000);
+  const serverPath = new URL("../sidecars/lens/server.mjs", import.meta.url);
+  const child = spawn(process.execPath, [serverPath.pathname.replace(/^\/([A-Za-z]:)/, "$1")], {
+    env: {
+      ...process.env,
+      AZURE_LENS_DATA_DIR: dataDir,
+      ANTIGRAVITY_SIDECAR_WEB_PORT: String(port),
+      ANTIGRAVITY_SIDECAR_UI_TOKEN: "",
+      ANTIGRAVITY_SIDECAR_AUTH_TOKEN: "",
+      ANTIGRAVITY_SIDECAR_WEB_TOKEN: ""
+    },
+    stdio: "ignore"
+  });
+  const base = `http://127.0.0.1:${port}`;
+  async function waitReady(retries = 60) {
+    for (let i = 0; i < retries; i++) {
+      try {
+        const r = await fetch(`${base}/api/state`);
+        if (r.ok) return;
+      } catch {}
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    throw new Error("sidecar 未在限定时间内就绪");
+  }
+  try {
+    await waitReady();
+    const post = await fetch(`${base}/api/settings`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ allowCloudChatRead: false, hiddenChatKeywords: ["机密", "银行"] })
+    });
+    assert.equal(post.status, 200);
+    const postJson = await post.json();
+    assert.equal(postJson.ok, true);
+    assert.equal(postJson.config.allowCloudChatRead, false);
+    assert.deepEqual(postJson.config.hiddenChatKeywords, ["机密", "银行"]);
+
+    const readBack = await (await fetch(`${base}/api/state`)).json();
+    assert.equal(readBack.config.allowCloudChatRead, false, "/api/state 应读回 allowCloudChatRead=false");
+    assert.deepEqual(readBack.config.hiddenChatKeywords, ["机密", "银行"], "/api/state 应读回隐藏关键词");
+
+    const cfgRaw = JSON.parse(fs.readFileSync(path.join(dataDir, "config.json"), "utf8"));
+    assert.equal(cfgRaw.allowCloudChatRead, false, "应持久化到 config.json");
+    assert.deepEqual(cfgRaw.hiddenChatKeywords, ["机密", "银行"], "关键词应持久化到 config.json");
+
+    const strPost = await fetch(`${base}/api/settings`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ hiddenChatKeywords: "银行, 密码\n隐私" })
+    });
+    const strJson = await strPost.json();
+    assert.deepEqual(strJson.config.hiddenChatKeywords, ["银行", "密码", "隐私"], "应支持逗号/换行分隔字符串");
+  } finally {
+    child.kill();
+    await new Promise((r) => setTimeout(r, 300));
+    try { fs.rmSync(dataDir, { recursive: true, force: true }); } catch {}
+  }
 });

@@ -564,6 +564,31 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   cursor: pointer; font-size: 12px; transition: all 0.15s ease;
 }
 .chip:hover { border-color: var(--accent); transform: translateY(-1px); }
+/* 云端历史会话隐私控制（v1.1.1） */
+.privacy-block {
+  margin: 12px 0 10px; padding: 10px 12px;
+  border: 1px solid var(--neko-border, var(--border));
+  border-radius: 10px;
+  background: var(--accent-soft);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.privacy-block:hover { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.privacy-title { font-size: 12.5px; font-weight: 700; color: var(--accent); margin-bottom: 8px; letter-spacing: 0.3px; }
+.privacy-block.is-off { opacity: 0.88; }
+.privacy-block textarea.is-disabled { opacity: 0.55; }
+.keyword-preview { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; min-height: 24px; }
+.keyword-chip {
+  display: inline-flex; align-items: center;
+  padding: 3px 10px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--neko-sub, var(--bg-elev));
+  color: var(--text); font-size: 11.5px;
+  transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+}
+.keyword-chip:hover {
+  border-color: var(--accent); background: var(--accent-soft);
+  color: var(--accent); transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(56, 189, 248, 0.16);
+}
 .result-box { margin-top: 12px; border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: var(--neko-sub, var(--bg-elev)); }
 .result-meta { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 10px; }
 .answer-pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: "Cascadia Code", Consolas, monospace; font-size: 12px; max-height: 420px; overflow: auto; }

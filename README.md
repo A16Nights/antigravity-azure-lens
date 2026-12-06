@@ -11,7 +11,7 @@
   <a href="https://github.com/A16Nights/antigravity-azure-lens/releases"><img src="https://img.shields.io/github/v/release/A16Nights/antigravity-azure-lens?style=flat-square&label=Release&color=6366f1&labelColor=1e293b" alt="Release"></a>
   <a href="https://github.com/A16Nights/antigravity-azure-lens/stargazers"><img src="https://img.shields.io/github/stars/A16Nights/antigravity-azure-lens?style=flat-square&label=Stars&color=f59e0b&labelColor=1e293b" alt="Stars"></a>
   <img src="https://img.shields.io/badge/Google_Antigravity-Native_Plugin-3b82f6?style=flat-square&labelColor=1e293b" alt="Antigravity">
-  <img src="https://img.shields.io/badge/Version-v1.1.0-8b5cf6?style=flat-square&labelColor=1e293b" alt="v1.1.0">
+  <img src="https://img.shields.io/badge/Version-v1.1.1-8b5cf6?style=flat-square&labelColor=1e293b" alt="v1.1.1">
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.0.0-10b981?style=flat-square&labelColor=1e293b" alt="Node.js">
   <img src="https://img.shields.io/badge/Dependencies-Zero-06b6d4?style=flat-square&labelColor=1e293b" alt="Zero Deps">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-6366f1?style=flat-square&labelColor=1e293b" alt="License"></a>

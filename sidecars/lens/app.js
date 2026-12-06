@@ -460,6 +460,12 @@
     $("cfgFailover").checked = Boolean(cfg.enableFailoverSwitch);
     $("cfgParallel").checked = cfg.enableParallelBatch !== false;
     $("cfgPerTurnReinforce").checked = cfg.perTurnReinforce !== false;
+    const elAllow = $("setAllowCloudChatRead");
+    if (elAllow) elAllow.checked = cfg.allowCloudChatRead !== false;
+    const elKeywords = $("setHiddenChatKeywords");
+    if (elKeywords) elKeywords.value = (cfg.hiddenChatKeywords || []).join(", ");
+    renderHiddenKeywordsPreview(elKeywords ? elKeywords.value : "");
+    syncCloudChatPrivacyUi();
     syncWorkModeSettingUi();
     syncBenchWorkModeUi();
     syncDependentSettingsUi();
@@ -828,6 +834,41 @@
     if (inpConc) inpConc.disabled = !parallelOn;
   }
 
+  function parseKeywords(raw) {
+    const seen = new Set();
+    const out = [];
+    for (const part of String(raw ?? "").split(/[,，\n]/)) {
+      const k = part.trim();
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      out.push(k);
+      if (out.length >= 50) break;
+    }
+    return out;
+  }
+
+  function renderHiddenKeywordsPreview(raw) {
+    const box = $("hiddenKeywordsPreview");
+    if (!box) return;
+    const keywords = parseKeywords(raw);
+    box.innerHTML = keywords.length
+      ? keywords.map((k) => `<span class="keyword-chip">${esc(k)}</span>`).join("")
+      : '<span class="muted" style="font-size:11.5px;">未设置隐藏关键词</span>';
+  }
+
+  function syncCloudChatPrivacyUi() {
+    const on = Boolean($("setAllowCloudChatRead")?.checked);
+    const inp = $("setHiddenChatKeywords");
+    const block = $("cloudChatPrivacyBlock");
+    if (inp) {
+      inp.classList.toggle("is-disabled", !on);
+      inp.placeholder = on
+        ? "支持中英文逗号或换行分隔，例如：银行, 密码, 隐私（命中任意关键词的云端会话标题会在列表、匹配与读取时自动隐藏，最多 50 条）"
+        : "已关闭云端历史会话读取，关键词仍可编辑但暂不生效";
+    }
+    if (block) block.classList.toggle("is-off", !on);
+  }
+
   let _autoSaveTimer = null;
   function collectSettingsPayload() {
     const lockWorkMode = Boolean($("cfgLockWorkMode")?.checked);
@@ -860,7 +901,9 @@
       avoidRightOffsetPx,
       enableFailoverSwitch: $("cfgFailover").checked,
       enableParallelBatch: $("cfgParallel").checked,
-      perTurnReinforce: $("cfgPerTurnReinforce").checked
+      perTurnReinforce: $("cfgPerTurnReinforce").checked,
+      allowCloudChatRead: Boolean($("setAllowCloudChatRead")?.checked),
+      hiddenChatKeywords: parseKeywords($("setHiddenChatKeywords")?.value || "")
     };
   }
 
@@ -964,17 +1007,25 @@
     "cfgLockWorkMode", "cfgDefaultWorkMode", "cfgDefaultModel", "cfgDefaultThinking",
     "cfgMinimized", "cfgAutoStop", "cfgAppMode", "cfgAvoidWidget",
     "cfgFailover", "cfgParallel", "cfgPerTurnReinforce",
-    "cfgBgMode", "cfgStealthMode", "cfgHumanJitter", "cfgDistinctProxyFailover"
+    "cfgBgMode", "cfgStealthMode", "cfgHumanJitter", "cfgDistinctProxyFailover",
+    "setAllowCloudChatRead"
   ]) {
     $(id)?.addEventListener("change", () => { autoSaveSettings(id); });
   }
+
+  $("setAllowCloudChatRead")?.addEventListener("change", () => {
+    syncCloudChatPrivacyUi();
+  });
+  $("setHiddenChatKeywords")?.addEventListener("input", (e) => {
+    renderHiddenKeywordsPreview(e.target.value);
+  });
 
   // 所有文本与数字输入类设置：输入防抖自动保存，失焦/回车立即保存
   // 代理输入框在输入阶段仅同步两处输入框文本，待失焦或回车（change）时再校验保存，避免打字中途弹出格式错误提示
   for (const id of [
     "cfgBrowserPath", "cfgDefaultProxy", "cfgProxyPageDefault", "cfgProxyBypass",
     "cfgMaxConcurrency", "cfgTimeout", "cfgDrTimeout", "cfgAvoidOffset",
-    "cfgBatchStagger", "cfgMinReqInterval", "cfgRiskCooldown"
+    "cfgBatchStagger", "cfgMinReqInterval", "cfgRiskCooldown", "setHiddenChatKeywords"
   ]) {
     $(id)?.addEventListener("input", () => {
       if (id === "cfgProxyPageDefault" && $("cfgDefaultProxy")) {
