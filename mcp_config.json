@@ -14,6 +14,12 @@
         },
         "lens_accounts": {
           "eager": true
+        },
+        "lens_list_chats": {
+          "eager": true
+        },
+        "lens_read_chat": {
+          "eager": true
         }
       }
     },

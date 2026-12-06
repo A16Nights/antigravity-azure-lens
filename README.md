@@ -11,6 +11,7 @@
   <a href="https://github.com/A16Nights/antigravity-azure-lens/releases"><img src="https://img.shields.io/github/v/release/A16Nights/antigravity-azure-lens?style=flat-square&label=Release&color=6366f1&labelColor=1e293b" alt="Release"></a>
   <a href="https://github.com/A16Nights/antigravity-azure-lens/stargazers"><img src="https://img.shields.io/github/stars/A16Nights/antigravity-azure-lens?style=flat-square&label=Stars&color=f59e0b&labelColor=1e293b" alt="Stars"></a>
   <img src="https://img.shields.io/badge/Google_Antigravity-Native_Plugin-3b82f6?style=flat-square&labelColor=1e293b" alt="Antigravity">
+  <img src="https://img.shields.io/badge/Version-v1.1.0-8b5cf6?style=flat-square&labelColor=1e293b" alt="v1.1.0">
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.0.0-10b981?style=flat-square&labelColor=1e293b" alt="Node.js">
   <img src="https://img.shields.io/badge/Dependencies-Zero-06b6d4?style=flat-square&labelColor=1e293b" alt="Zero Deps">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-6366f1?style=flat-square&labelColor=1e293b" alt="License"></a>
@@ -117,7 +118,29 @@ flowchart LR
 | `lens_accounts` | 列出所有账号槽位状态、邮箱、模型与浏览器运行状态，支持切换激活槽位或新增槽位 |
 | `lens_open_login` | 为指定槽位打开可见真实浏览器窗口（支持纯净 `--app` 模式）供人工手动登录或过安全验证 |
 | `lens_history` | 读取最近派单历史记录 |
+| `lens_list_chats` | 列出指定账号的 Gemini 云端历史会话（支持关键词匹配、置顶识别与滚动翻页，受隐私开关与隐藏关键词过滤） |
+| `lens_read_chat` | 读取指定云端历史会话的消息内容（按 `chatUrl` 或 `chatTitle` 定位，受隐私开关与隐藏关键词过滤） |
 | `lens_stop_browser` | 关闭指定槽位或全部托管浏览器释放内存 |
+
+`lens_ask` 的 `mode` 全功能工具一览（v1.1.0）：
+
+| `mode` | 能力 |
+| --- | --- |
+| `default` | 普通联网对话（默认） |
+| `image` | 网页端原生画图 |
+| `video` | 网页端原生视频生成 |
+| `music` | 网页端原生音乐生成 |
+| `canvas` | Canvas 交互式代码画布 |
+| `deep_research` | Deep Research 深度调研（默认超时放宽至 600s） |
+| `google_search` | 强制 Google 搜索 grounding |
+| `guided_learning` | 引导式学习模式 |
+| `tool` | 透传任意网页端工具名（配合 `tool` 参数指定，如自定义/新上线工具） |
+
+- **多媒体落盘**：`saveMediaDir` 指定目录后，回答中的图片/视频/音乐/Canvas 产物会自动下载落盘并返回本地路径；`downloadMedia: false` 可仅提取引用不下载（默认 `true`）。
+- **专属会话续聊**：`lens_ask` 传入 `chatTitle` 可按标题在云端历史会话中模糊定位（精确优先、置顶加权）并续聊，无需手动翻找 `chatUrl`。
+- **云端会话隐私开关**（默认全开箱即用，开源用户可按需收紧）：
+  - `allowCloudChatRead`（默认 `true`）：设为 `false` 后，`lens_list_chats` / `lens_read_chat` 与 `chatTitle` 续聊一律返回 `CLOUD_CHAT_DISABLED`，MCP 无法读取账号云端历史会话。
+  - `hiddenChatKeywords`（默认 `[]`，字符串数组）：标题命中任意关键词（忽略大小写）的云端会话会在列表/匹配/读取时自动过滤隐藏；`lens_read_chat` 打开会话后若标题命中隐藏词同样拒绝返回内容（`CHAT_HIDDEN`）。
 
 <h2 id="installation">
 <picture>

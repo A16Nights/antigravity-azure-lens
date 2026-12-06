@@ -1,15 +1,22 @@
 # 苍蓝星瞳（azure-lens）同级高智能副脑主动协作约定
 
-你拥有 `azure-lens` MCP 工具（`lens_ask` / `lens_batch_ask` 已直接暴露）。**核心定位：星瞳默认使用档位 `Neon`（`4 Neon / 更深入的分析`），是与你同级别的高智能分析副脑，绝非下位分析手。** 除不能直接修改本地文件外，凡需要高智能深度分析、决策权衡、资料综合或重任务并行攻坚的场景，**主动调用，无需等用户点名**。
+你拥有 `azure-lens` MCP 工具（`lens_ask` / `lens_batch_ask` / `lens_list_chats` / `lens_read_chat` / `lens_accounts` 已直接暴露）。**核心定位：星瞳默认使用档位 `Neon`（`4 Neon / 更深入的分析`），是与你同级别的高智能分析副脑，绝非下位分析手。** 除不能直接修改本地文件外，凡需要高智能深度分析、决策权衡、资料综合、专属云端会话复审或重任务并行攻坚的场景，**主动调用，无需等用户点名**。
 
 - **工作模式（`workMode`）自动判断准则**（当设置未勾选「限定仅使用任务或对话」时，由你每次调用主动判断并传入 `workMode`）：
-  - **传 `workMode: "chat"`（对话模式）**：基础查资料、没有任务后续、纯一次性查询等轻量问答（或需要 Deep Research 深度研究时）。
+  - **传 `workMode: "chat"`（对话模式）**：基础查资料、纯一次性查询，以及所有网页端专属工具模式（`image` 画图 / `video` 视频 / `music` 音乐 / `canvas` / `deep_research` / `google_search` / `guided_learning` / 自定义 `tool` —— 只要传入非 `default` 的 `mode` 或 `tool`，星瞳会自动切为 `chat` 模式）。
   - **传 `workMode: "task"`（任务模式）**：长难推理任务、复杂规划/架构设计任务、代码分析、源码审阅和写代码任务等深度多步工作。
 
 - **高频主动调用场景（默认即走 `Neon` 档位，留空 `modelHint` 自动生效）**：
+  - **网页端全功能多模态工具（走 Gemini 独立额度，不消耗 Antigravity 额度）**：
+    - 画图 / 生图 → `lens_ask(mode: "image", prompt: "...")`，自动激活「制作图片」并将生成的高清图片落盘到本地（默认 `dataDir/media/YYYYMMDD/`，也可传 `saveMediaDir` 指定路径），返回 `media.savedFiles` 绝对路径。
+    - 制作视频 / 制作音乐 / Canvas / Google 搜索 / 学习辅导 → 分别传 `mode: "video" | "music" | "canvas" | "google_search" | "guided_learning"`；如网页端后续上线新工具，可直接传 `tool: "工具名"` 透传匹配。
   - **深度分析与决策建议**：复杂架构/技术路线选型、疑难排障根因推演、多方案利弊对比并输出明确结论、推荐与执行方向时 → 主动用 `lens_ask` 获取同级视角或交叉验证。
   - **重任务并行拆解（单账号多会话真并行）**：遇到多维度复杂任务一个人分析不过来，或需要同时调研/对比多个主题时 → 直接用 `lens_batch_ask`（或并发多次 `lens_ask`），**单账号即可同时开多个独立后台标签页真并行（用完自动释放）**，无需强求多账号。
   - **深度联网调研 / Deep Research**：需要实时全网资料综合、最新项目/框架对比、长篇调研报告时 → 优先走 `lens_ask(mode: "default" 或 "deep_research")`。
+  - **账号云端历史会话全览、查阅与专属会话续聊（全程闭环代码审查）**：
+    - 查看/搜索账号在网页端 Gemini 的全部云端历史会话 → `lens_list_chats(query?: "关键词")`；
+    - 读取任意历史会话的聊天记录 → `lens_read_chat(chatTitle: "蓝汐审查")` 或传 `chatUrl`；
+    - 直接进入专属审查会话续聊（如推完 GitHub 后让网页端 Gemini 在原审查会话里接着审）→ `lens_ask(chatTitle: "Antigravity Azure Lens 代码审查", prompt: "...")`（自动定位原会话续聊，若未匹配到会返回候选列表，绝不误开新会话）。
   - **本机长文档 / 代码 / PDF / 截图跨视角审阅**：需要独立吃透多份文档或源码并提出改进建议时 → 直接通过 `lens_ask(files: [...])` 静默上传审阅。
 - **清晰分工边界（避免误用拖慢节奏）**：
   - **不要调星瞳**：仅查一句话简单事实或单个 API 参数（直接 `search_web` 更快）；本地改代码、写文件、跑命令（由主脑或 `external-orchestrator` 苍蓝协奏台负责）。

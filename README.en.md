@@ -11,6 +11,7 @@
   <a href="https://github.com/A16Nights/antigravity-azure-lens/releases"><img src="https://img.shields.io/github/v/release/A16Nights/antigravity-azure-lens?style=flat-square&label=Release&color=6366f1&labelColor=1e293b" alt="Release"></a>
   <a href="https://github.com/A16Nights/antigravity-azure-lens/stargazers"><img src="https://img.shields.io/github/stars/A16Nights/antigravity-azure-lens?style=flat-square&label=Stars&color=f59e0b&labelColor=1e293b" alt="Stars"></a>
   <img src="https://img.shields.io/badge/Google_Antigravity-Native_Plugin-3b82f6?style=flat-square&labelColor=1e293b" alt="Antigravity">
+  <img src="https://img.shields.io/badge/Version-v1.1.0-8b5cf6?style=flat-square&labelColor=1e293b" alt="v1.1.0">
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.0.0-10b981?style=flat-square&labelColor=1e293b" alt="Node.js">
   <img src="https://img.shields.io/badge/Dependencies-Zero-06b6d4?style=flat-square&labelColor=1e293b" alt="Zero Deps">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-6366f1?style=flat-square&labelColor=1e293b" alt="License"></a>
@@ -113,7 +114,29 @@ flowchart LR
 | `lens_accounts` | Inspect all account slots, detected emails/models, browser status, switch active slot, or create a new slot |
 | `lens_open_login` | Open a visible real browser window (`--app` supported) for manual Google sign-in or verification |
 | `lens_history` | Read recent dispatch history |
+| `lens_list_chats` | List Gemini cloud chat history for an account slot (keyword matching, pinned detection, auto-scroll; filtered by the privacy switch and hidden keywords) |
+| `lens_read_chat` | Read messages of a cloud chat located by `chatUrl` or `chatTitle` (filtered by the privacy switch and hidden keywords) |
 | `lens_stop_browser` | Stop one or all managed browsers to free memory |
+
+Full `mode` toolkit for `lens_ask` (v1.1.0):
+
+| `mode` | Capability |
+| --- | --- |
+| `default` | Normal web-grounded chat (default) |
+| `image` | Native web image generation |
+| `video` | Native web video generation |
+| `music` | Native web music generation |
+| `canvas` | Interactive Canvas code playground |
+| `deep_research` | Deep Research (default timeout extended to 600s) |
+| `google_search` | Forced Google Search grounding |
+| `guided_learning` | Guided learning mode |
+| `tool` | Pass-through to any web tool name (set via the `tool` parameter, e.g. newly launched tools) |
+
+- **Media download**: with `saveMediaDir` set, images/videos/music/Canvas artifacts in the answer are automatically saved to disk and local paths are returned; set `downloadMedia: false` to extract references only (default `true`).
+- **Chat continuation by title**: pass `chatTitle` to `lens_ask` to fuzzy-locate a cloud chat by title (exact match first, pinned boosted) and continue the conversation without hunting for the `chatUrl` manually.
+- **Cloud chat privacy switches** (on by default for out-of-the-box use; tighten as needed):
+  - `allowCloudChatRead` (default `true`): when set to `false`, `lens_list_chats` / `lens_read_chat` and `chatTitle` continuation always return `CLOUD_CHAT_DISABLED`.
+  - `hiddenChatKeywords` (default `[]`, string array): any cloud chat whose title contains one of the keywords (case-insensitive) is hidden from listing/matching/reading; `lens_read_chat` also refuses to return content if the opened chat's title matches a hidden keyword (`CHAT_HIDDEN`).
 
 <h2 id="installation">
 <picture>

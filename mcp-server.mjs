@@ -5,6 +5,7 @@ import { BrowserManager } from "./lib/browser-manager.mjs";
 import { GeminiDriver } from "./lib/gemini-driver.mjs";
 import { SELECTORS, SELECTORS_VERSION, buildSelectorDoctorExpr } from "./lib/selectors.mjs";
 import { CdpClient } from "./lib/cdp-client.mjs";
+import { discoverGeminiWebTools } from "./lib/gemini-tools.mjs";
 
 const PROTOCOL_VERSION = "2024-11-05";
 const store = new LensStore();
@@ -16,7 +17,7 @@ const TOOLS = [
   {
     name: "lens_ask",
     description:
-      "调用苍蓝星瞳（默认任务档位 Neon，同级高智能分析副脑）：向 Gemini 网页端派发深度分析、架构决策、方案推荐/执行方向建议、联网调研、Deep Research 或静默上传本机代码/文档/PDF/图片审阅并回收完整 Markdown 结论。支持单账号下同时并发开多个独立会话标签页互不干扰，也可指定账号槽位或传 chatUrl 续聊。",
+      "调用苍蓝星瞳（默认任务档位 Neon，同级高智能分析副脑）：向 Gemini 网页端派发深度分析、架构决策、方案推荐/执行方向建议、联网调研、Google 搜索、制作图片（Imagen）、制作视频（Veo）、制作音乐（Lyria）、Canvas、Deep Research、学习辅导，或静默上传本机代码/文档/PDF/图片审阅并回收完整 Markdown 结论。生成的图片/视频/音频会自动下载落盘（可通过 saveMediaDir 指定目录，downloadMedia=false 关闭），Canvas 面板内容随结果一并返回。支持单账号下同时并发开多个独立会话标签页互不干扰，也可指定账号槽位或传 chatUrl 续聊。",
     inputSchema: {
       type: "object",
       properties: {
@@ -37,10 +38,26 @@ const TOOLS = [
           type: "string",
           description: "可选：上次返回的 https://gemini.google.com/app/... 链接，传入后将在原对话中继续追问"
         },
+        chatTitle: {
+          type: "string",
+          description: "可选：网页端已有历史会话的标题或关键词（如『蓝汐审查』『苍蓝星瞳』），自动在云端历史会话中定位该专属会话并续聊；与 chatUrl 二选一"
+        },
         mode: {
           type: "string",
-          enum: ["default", "deep_research"],
-          description: "工具模式：default（默认）或 deep_research（深度研究，自动等待并确认研究计划）"
+          enum: ["default", "image", "video", "music", "canvas", "deep_research", "google_search", "guided_learning"],
+          description: "工具模式：default（常规）/ image（制作图片）/ video（制作视频 Veo）/ music（制作音乐 Lyria）/ canvas（Canvas 画布）/ deep_research（深度研究）/ google_search（在 Google 上搜索）/ guided_learning（学习辅导）。除 default 外均自动切到「对话」工作模式并激活对应网页工具"
+        },
+        tool: {
+          type: "string",
+          description: "可选：任意自定义网页工具名（如「更多工具」里的新项），优先按该名称在 + 菜单中匹配激活"
+        },
+        saveMediaDir: {
+          type: "string",
+          description: "可选：生成媒体（图片/视频/音频）的保存目录绝对路径；留空保存到 dataDir/media/YYYYMMDD"
+        },
+        downloadMedia: {
+          type: "boolean",
+          description: "可选：是否自动下载生成的媒体文件落盘，默认 true"
         },
         workMode: {
           type: "string",
@@ -58,11 +75,31 @@ const TOOLS = [
         },
         timeoutSec: {
           type: "number",
-          description: "可选：等待超时秒数（默认 180 秒，deep_research 默认 600 秒）"
+          description: "可选：等待超时秒数（默认 180 秒；image 默认至少 240 秒，video/music 至少 360 秒，deep_research 默认 600 秒）"
         }
       },
       required: ["prompt"]
     }
+  },
+  {
+    name: "lens_list_chats",
+    description: "列出或按关键词搜索当前/指定账号在网页端 Gemini 的全部云端历史会话（返回标题、URL、是否置顶），便于挑选专属会话续聊或查阅。",
+    inputSchema: { type: "object", properties: {
+      account: { type: "string", description: "可选：指定账号槽位；留空使用当前激活账号" },
+      query: { type: "string", description: "可选：标题关键词，不区分大小写模糊匹配" },
+      limit: { type: "number", description: "可选：最多返回条数，默认 80" },
+      scrollAll: { type: "boolean", description: "可选：是否滚动加载全部历史会话，默认 true" }
+    } }
+  },
+  {
+    name: "lens_read_chat",
+    description: "读取网页端 Gemini 任意历史会话的聊天记录（支持传 chatUrl 或 chatTitle 模糊定位），返回按顺序排列的用户/模型消息 Markdown。",
+    inputSchema: { type: "object", properties: {
+      account: { type: "string", description: "可选：指定账号槽位；留空使用当前激活账号" },
+      chatUrl: { type: "string", description: "可选：历史会话链接 https://gemini.google.com/app/..." },
+      chatTitle: { type: "string", description: "可选：历史会话标题或关键词，与 chatUrl 二选一" },
+      maxMessages: { type: "number", description: "可选：最多返回最近消息条数，默认 30" }
+    } }
   },
   {
     name: "lens_doctor",
@@ -151,7 +188,7 @@ const TOOLS = [
   {
     name: "lens_batch_ask",
     description:
-      "并行多会话派发高智能分析/调研任务（默认在当前激活的单账号下开启多个独立后台标签页真并行，无需多账号，用完自动关闭临时标签页）：最多一次并发 6 条独立提问，默认均采用任务档位 Neon，适合复杂重任务拆解多视角与主脑并行分析并汇总 Markdown 结论。",
+      "并行多会话派发高智能分析/调研任务（默认在当前激活的单账号下开启多个独立后台标签页真并行，无需多账号，用完自动关闭临时标签页）：最多一次并发 6 条独立提问，默认均采用任务档位 Neon。每条任务均支持 mode（画图/视频/音乐/Canvas/Deep Research/Google 搜索/学习辅导）、tool（自定义网页工具）、saveMediaDir 与 downloadMedia（自动下载媒体落盘）。",
     inputSchema: {
       type: "object",
       properties: {
@@ -164,8 +201,12 @@ const TOOLS = [
               prompt: { type: "string", description: "提问或深度分析指令" },
               account: { type: "string", description: "可选：指定账号槽位；留空默认在当前激活账号的独立标签页中并行执行" },
               chatUrl: { type: "string", description: "可选：继续某条已有 Gemini 对话链接" },
+chatTitle: { type: "string", description: "可选：网页端已有历史会话的标题或关键词（如『蓝汐审查』『苍蓝星瞳』），自动在云端历史会话中定位该专属会话并续聊；与 chatUrl 二选一" },
               files: { type: "array", items: { type: "string" }, description: "可选：本机文件绝对路径数组" },
-              mode: { type: "string", enum: ["default", "deep_research"] },
+              mode: { type: "string", enum: ["default", "image", "video", "music", "canvas", "deep_research", "google_search", "guided_learning"], description: "可选：工具模式，见 lens_ask" },
+              tool: { type: "string", description: "可选：任意自定义网页工具名" },
+              saveMediaDir: { type: "string", description: "可选：该任务生成媒体的保存目录" },
+              downloadMedia: { type: "boolean", description: "可选：是否自动下载生成媒体，默认 true" },
               workMode: { type: "string", enum: ["task", "chat"], description: "可选：task（任务）或 chat（对话）" },
               modelHint: { type: "string", description: "可选：模型档位（Neon / Hydrogen / Carbon[仅 Ultra]）；留空默认 Neon" },
               thinkingLevel: { type: "string", enum: ["低", "中", "高"], description: "可选：仅 chat 模式有效" },
@@ -202,6 +243,7 @@ async function handleToolCall(name, args = {}) {
         files: args.files || [],
         account: args.account || "",
         chatUrl: args.chatUrl || "",
+        chatTitle: args.chatTitle || "",
         mode: args.mode || "default",
         workMode: args.workMode || "",
         modelHint: args.modelHint || "",
@@ -210,11 +252,20 @@ async function handleToolCall(name, args = {}) {
       });
       return okResult(res);
     }
+    case "lens_list_chats": {
+      const res = await driver.listWebChats({ account: args.account || "", query: args.query || "", limit: args.limit || 80, scrollAll: args.scrollAll !== false });
+      return okResult(res);
+    }
+    case "lens_read_chat": {
+      const res = await driver.readWebChat({ account: args.account || "", chatUrl: args.chatUrl || "", chatTitle: args.chatTitle || "", maxMessages: args.maxMessages || 30 });
+      return okResult(res);
+    }
     case "lens_doctor": {
       const cfg = store.getConfig();
       const acc = store.resolveAccount(args.account || "");
       let browserRunning = false;
       let liveDomReport = null;
+      let availableWebTools = null;
       if (acc?.port) {
         try {
           const probe = await browser.probeCdp(acc.port);
@@ -230,6 +281,7 @@ async function handleToolCall(name, args = {}) {
               await cdp.connect();
               await cdp.send("Runtime.enable");
               liveDomReport = await cdp.evaluate(buildSelectorDoctorExpr()).catch(() => null);
+              availableWebTools = await discoverGeminiWebTools(cdp).catch(() => null);
             } finally {
               try { cdp.close(); } catch {}
             }
@@ -246,7 +298,8 @@ async function handleToolCall(name, args = {}) {
             accountsCount: Array.isArray(cfg.accounts) ? cfg.accounts.length : 0,
             activeAccountId: cfg.activeAccountId || "",
             browserRunning,
-            ...(liveDomReport ? { liveDomReport } : {})
+            ...(liveDomReport ? { liveDomReport } : {}),
+            ...(availableWebTools ? { availableWebTools } : {})
           }, null, 2)
         }]
       };
