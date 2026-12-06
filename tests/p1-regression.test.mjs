@@ -78,10 +78,17 @@ test("P0: downloadMediaAssets Content-Length 超限时拒绝且不读入内存",
   }
 });
 
+test("P0: EXTRACT_MEDIA_AND_CANVAS_JS 语法合法且保留真 Canvas 选择器", () => {
+  assert.doesNotThrow(() => new Function(EXTRACT_MEDIA_AND_CANVAS_JS), "脚本不得存在正则转义等 SyntaxError");
+  assert.ok(EXTRACT_MEDIA_AND_CANVAS_JS.includes("immersive-panel"), "应保留真 Canvas 面板选择器");
+});
+
 test("P0: downloadMediaAssets 禁止写入敏感目录", async () => {
   const bad = path.join(os.tmpdir(), "lens-ss", ".ssh");
+  const sysRoot = process.platform === "win32" ? (process.env.SystemRoot || "C:\\Windows") : "/etc";
+  const sysSub = process.platform === "win32" ? path.join(sysRoot, "System32") : "/etc/ssl";
   const cdp = { send: async () => ({ cookies: [] }), evaluate: async () => null };
-  for (const d of [bad, path.join(os.tmpdir(), "lens-ss", "profiles"), path.join(process.env.SystemRoot || "C:\\Windows", "System32")]) {
+  for (const d of [bad, path.join(os.tmpdir(), "lens-ss", "profiles"), sysRoot, sysSub]) {
     await assert.rejects(
       () => downloadMediaAssets(cdp, { media: { images: [{ src: "data:image/png;base64,aGk=" }] }, outputDir: d }),
       /不安全/,
