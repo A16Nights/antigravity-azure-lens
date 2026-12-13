@@ -162,7 +162,7 @@ test("P1: Sidecar POST /api/settings 可持久化云端隐私配置并读回", a
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "azure-lens-p1-"));
   const port = 30000 + Math.floor(Math.random() * 20000);
   const serverPath = new URL("../sidecars/lens/server.mjs", import.meta.url);
-  const child = spawn(process.execPath, [serverPath.pathname.replace(/^\/([A-Za-z]:)/, "$1")], {
+  const child = spawn(process.execPath, [decodeURIComponent(serverPath.pathname).replace(/^\/([A-Za-z]:)/, "$1")], {
     env: {
       ...process.env,
       AZURE_LENS_DATA_DIR: dataDir,

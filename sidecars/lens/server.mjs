@@ -10,7 +10,7 @@ import { BrowserManager, detectInstalledBrowsers, testProxyConnection } from "..
 import { GeminiDriver } from "../../lib/gemini-driver.mjs";
 import { ChatBridge } from "../../lib/chat-bridge.mjs";
 import { pruneTempCacheDir } from "../../lib/cache-gc.mjs";
-import { checkGithubUpdate, readPluginVersion } from "../../lib/update-checker.mjs";
+import { checkGithubUpdate, readPluginVersion, applyPluginUpdate } from "../../lib/update-checker.mjs";
 import {
   isLeftSidebarEnabled,
   setLeftSidebarEnabled,
@@ -319,8 +319,25 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && pathname === "/api/check-update") {
       const force = urlObj.searchParams.get("force") === "1";
-      const upd = await checkGithubUpdate({ pluginRoot: PLUGIN_ROOT, repo: GITHUB_REPO, force });
+      const upd = await checkGithubUpdate({ pluginRoot: PLUGIN_ROOT, repo: GITHUB_REPO, force, selfUpdateSupported: true });
       sendJson(res, 200, upd);
+      return;
+    }
+    if (req.method === "POST" && pathname === "/api/apply-update") {
+      const body = await readBody(req).catch(() => ({}));
+      const pluginRoot = PLUGIN_ROOT;
+      const dataDir = path.join(os.homedir(), ".gemini", "azure-lens");
+      const cfgFile = path.join(dataDir, "config.json");
+      const result = await applyPluginUpdate({
+        pluginRoot,
+        repo: GITHUB_REPO,
+        force: Boolean(body?.force),
+        allowDirtyGit: false,
+        backupFiles: fs.existsSync(cfgFile) ? [cfgFile] : [],
+        backupBaseDir: fs.existsSync(dataDir) ? path.join(dataDir, "backups") : "",
+      });
+      const conflict = ["DIRTY_WORKTREE", "UPDATE_IN_PROGRESS"].includes(result.code);
+      sendJson(res, result.ok ? 200 : conflict ? 409 : 500, result);
       return;
     }
 

@@ -395,7 +395,7 @@ async function handleMessage(msg) {
           result: {
             protocolVersion: params?.protocolVersion || PROTOCOL_VERSION,
             capabilities: { tools: {} },
-            serverInfo: { name: "azure-lens", version: "1.1.1" }
+            serverInfo: { name: "azure-lens", version: "1.1.2" }
           }
         });
         return;
