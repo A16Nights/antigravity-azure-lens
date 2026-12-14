@@ -300,19 +300,20 @@ window.GemSidebar = (() => {
       const title = convPop.dataset.title || "";
       convPop.classList.add("hidden");
 
+      const account = getAccountFn();
       let newTitle = "";
       if (act === "rename") {
-        newTitle = window.prompt("输入新的对话标题：", title) || "";
+        newTitle = await window.askPanel("输入新的对话标题：", title) || "";
         if (!newTitle.trim() || newTitle.trim() === title) return;
       } else if (act === "delete") {
-        if (!window.confirm(`确定要从 Gemini 删除对话「${title}」吗？此操作不可撤销。`)) return;
+        if (!await window.askPanel(`确定要从 Gemini 删除对话「${title}」吗？此操作不可撤销。`)) return;
       }
 
       try {
         toastFn?.("正在同步至 Gemini...");
         const d = await apiFn("/api/chat/conv-action", {
           method: "POST",
-          body: { account: getAccountFn(), url, title, action: act, newTitle }
+          body: { account, url, title, action: act, newTitle: newTitle.trim() }
         });
         if (d.shareUrl) {
           await navigator.clipboard?.writeText(d.shareUrl).catch(() => {});

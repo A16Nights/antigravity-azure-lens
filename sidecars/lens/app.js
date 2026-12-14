@@ -769,7 +769,7 @@
         renderAll();
         showToast("已休眠关闭该槽位浏览器");
       } else if (act === "delete") {
-        if (!confirm(`确定删除槽位 ${id} 及其独立 Profile 目录吗？`)) return;
+        if (!await window.askPanel(`确定删除槽位 ${id} 及其独立 Profile 目录吗？`)) return;
         const r = await api("/api/accounts/delete", { method: "POST", body: { id, deleteProfile: true } });
         state = r.state;
         renderAll();
@@ -1125,7 +1125,7 @@
   });
 
   $("btnClearHistory").addEventListener("click", async () => {
-    if (!confirm("确定清空所有执行监控历史吗？")) return;
+    if (!await window.askPanel("确定清空所有执行监控历史吗？")) return;
     const r = await api("/api/history/clear", { method: "POST", body: {} });
     state.history = r.history || [];
     renderHistory();

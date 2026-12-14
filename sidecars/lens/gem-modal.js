@@ -571,11 +571,12 @@ window.GemModal = (() => {
 
     if (btn.dataset.mactDelShare || btn.dataset.mactDelAllShares) {
       const isAll = Boolean(btn.dataset.mactDelAllShares);
-      if (!window.confirm(isAll ? "确定删除该账号下的所有公开链接吗？" : "确定删除这条公开链接吗？")) return;
+      const account = getAccountFn();
+      if (!await window.askPanel(isAll ? "确定删除该账号下的所有公开链接吗？" : "确定删除这条公开链接吗？")) return;
       try {
         const r = await apiFn("/api/chat/panel-action", {
           method: "POST",
-          body: { account: getAccountFn(), panel: "sharing", action: isAll ? "delete_all_shares" : "delete_share", payload: { url: btn.dataset.mactDelShare || "" } }
+          body: { account, panel: "sharing", action: isAll ? "delete_all_shares" : "delete_share", payload: { url: btn.dataset.mactDelShare || "" } }
         });
         toastFn?.(r.message || "已删除");
         open("sharing");
