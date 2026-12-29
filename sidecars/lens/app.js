@@ -405,14 +405,14 @@
     if (note) {
       const activeAcc = (state?.accounts || []).find((a) => a.isActive) || state?.accounts?.[0];
       const consentTip = (!locked || isTaskOnly) && activeAcc && activeAcc.taskConsentStatus !== "accepted"
-        ? `<br/>💡 <strong>账号「${esc(activeAcc.label)}」任务模式${activeAcc.taskConsentStatus === "required" ? "需要手动授权" : "尚未确认授权"}：</strong>新账号首次用任务模式发消息时 Google 会弹出「将任务交给 Gemini」确认窗，请在「账号账号」中打开原网页切到「任务」点一次「继续」即可永久解锁。`
+        ? `<br/>💡 <strong>账号「${esc(activeAcc.label)}」任务模式${activeAcc.taskConsentStatus === "required" ? "需要手动授权" : "尚未确认授权"}：</strong>新账号首次用任务模式发消息时 Google 会弹出「将任务交给 Gemini」确认窗，请在「账号管理」中打开原网页切到「任务」点一次「继续」即可永久解锁。`
         : "";
       if (modSel.value === "Carbon") {
         note.innerHTML = `提示：<strong>4 Carbon</strong>（代码和复杂工作）仅 Google AI Ultra 订阅解锁；Pro 及以下账号检测到锁定会自动回退沿用当前可用模型。${consentTip}`;
       } else if (!locked) {
         note.innerHTML = `提示：当前为<strong>自动判断模式</strong>——基础查资料/纯一次性查询自动用「对话」，长难推理/规划/代码分析与写代码自动用「任务」。${consentTip}`;
       } else if (isTaskOnly) {
-        note.innerHTML = `提示：已限定仅使用「任务」模式（无思考等级与 Deep Research 选项）；每个账号的任务授权状态可在「账号账号」页独立查看。${consentTip}`;
+        note.innerHTML = `提示：已限定仅使用「任务」模式（无思考等级与 Deep Research 选项）；每个账号的任务授权状态可在「账号管理」页独立查看。${consentTip}`;
       } else {
         note.textContent = "提示：已限定仅使用「对话」模式，可自由组合模型档位、思考等级（低 / 中 / 高）及 Deep Research；4 Carbon 仅 Ultra 账号可用。";
       }
@@ -799,12 +799,13 @@
         renderAll();
         showToast("已休眠关闭该账号浏览器");
       } else if (act === "delete") {
-        const isPending = act === "delete" && ev.target.closest("button[data-created]") && ev.target.closest("button[data-created]").dataset.created;
+        const isPending = btn.dataset.created || "";
         if (!isPending && !await window.askPanel(`确定移除账号 ${id} 及其独立浏览器数据吗？`)) return;
+        stopAutoLoginWatch(id);
         const r = await api("/api/accounts/delete", { method: "POST", body: { id, deleteProfile: true, ...(isPending ? { pendingOnly: true, createdAt: Number(isPending) } : {}) } });
         state = r.state;
         renderAll();
-        showToast("已移除账号");
+        showToast(isPending ? "已取消添加" : "已移除账号");
       }
     } catch (e) {
       showToast(e.message);
