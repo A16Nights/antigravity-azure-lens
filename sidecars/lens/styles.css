@@ -557,6 +557,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .check-row { margin-bottom: 8px; padding: 6px 8px; border-radius: 8px; font-size: 12.5px; transition: background 0.15s ease; }
 .check-row:hover { background: var(--accent-soft); }
 .form-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#tab-accounts .card-head > :first-child { flex: 1 1 260px; }
+#addSlotForm { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+#addSlotForm .form-row { flex: 1 1 130px; min-width: 0; margin: 0; }
+#addSlotForm .form-row:first-child { flex-basis: 200px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
   padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border);

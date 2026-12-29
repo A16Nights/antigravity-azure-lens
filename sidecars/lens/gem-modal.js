@@ -34,7 +34,7 @@ window.GemModal = (() => {
     customize_connectors: { title: "自定义 Gemini · 关联应用", ico: "customizeHex", route: "/customize/connectors" },
     customize_skills: { title: "自定义 Gemini · 技能", ico: "customizeHex", route: "/customize/skills" },
     video: { title: "制作视频", ico: "makeVideo", route: "/app" },
-    accounts_quick: { title: "切换 Google 账号槽位", ico: "personSpark", route: "" }
+    accounts_quick: { title: "切换 Google 账号", ico: "personSpark", route: "" }
   };
 
   function init(opts) {
@@ -120,7 +120,7 @@ window.GemModal = (() => {
       if (currentKey !== panelKey) return;
       if (res.challengeRequired || res.loginRequired) {
         const msg = res.loginRequired
-          ? "当前账号槽位需要先完成 Google 登录。"
+          ? "当前账号需要先完成 Google 登录。"
           : "当前代理出口或频繁切换页面触发了 Google 安全验证（插件绝不绕过），请在可见窗口手动完成一次验证或切稳定节点后点右上角刷新。";
         body.innerHTML = `
           <div class="gm-modal-empty-box">
@@ -462,8 +462,9 @@ window.GemModal = (() => {
           </button>
         `).join("")}
       </div>
-      <div style="display:flex;justify-content:flex-end;margin-top:12px;">
-        <button type="button" class="gm-m-btn" data-mact-goto-tab="accounts">管理全部槽位 / 编辑备注</button>
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px;">
+        <button type="button" class="gm-m-btn primary" data-mact-add-account="1">+ 添加账号</button>
+        <button type="button" class="gm-m-btn" data-mact-goto-tab="accounts">管理全部账号 / 编辑备注</button>
       </div>
     `;
   }
@@ -473,6 +474,16 @@ window.GemModal = (() => {
     if (!btn) return;
 
     if (btn.dataset.mactClose) { close(); return; }
+    if (btn.dataset.mactAddAccount) {
+      close();
+      if (window.__lensAddAndLogin) return window.__lensAddAndLogin();
+      try {
+        const r = await apiFn("/api/accounts/add-and-login", { method: "POST", body: {} });
+        window.AzureLensChat?.syncAccounts?.(r.state.accounts);
+        toastFn?.("已打开登录窗，请登录 Google 账号");
+      } catch (err) { toastFn?.(err.message); }
+      return;
+    }
     if (btn.dataset.mactOpenLogin) {
       try {
         await apiFn("/api/accounts/open-login", { method: "POST", body: { id: getAccountFn() } });

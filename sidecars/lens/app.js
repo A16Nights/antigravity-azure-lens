@@ -36,8 +36,10 @@
     }
   }
 
-  function startAutoLoginWatch(accountId, maxAttempts = 40) {
+  function startAutoLoginWatch(accountId, opts = {}) {
     if (!accountId) return;
+    if (typeof opts === "number") opts = { maxAttempts: opts };
+    const { maxAttempts = 40, cleanupIfAbandoned = false, isNew = false } = opts || {};
     stopAutoLoginWatch(accountId);
     let tries = 0;
     const tick = async () => {
@@ -53,7 +55,8 @@
         if (st === "ready") {
           stopAutoLoginWatch(accountId);
           const acc = (state?.accounts || []).find((a) => a.id === accountId);
-          showToast(`已自动检测到「${acc?.label || accountId}」登录成功`);
+          window.AzureLensChat?.syncAccounts?.(state.accounts);
+          showToast(isNew ? `已添加并登录「${acc?.label || accountId}」` : `已自动检测到「${acc?.label || accountId}」登录成功`);
           return;
         }
         if (!r?.info?.browserRunning) {
@@ -65,7 +68,15 @@
               if (fin?.state) { state = fin.state; renderAll(); }
               if (fin?.info?.status === "ready") {
                 const acc = (state?.accounts || []).find((a) => a.id === accountId);
-                showToast(`已自动检测到「${acc?.label || accountId}」登录成功`);
+                window.AzureLensChat?.syncAccounts?.(state.accounts);
+                showToast(isNew ? `已添加并登录「${acc?.label || accountId}」` : `已自动检测到「${acc?.label || accountId}」登录成功`);
+                return;
+              }
+              const cur = (state?.accounts || []).find((a) => a.id === accountId);
+              if (cleanupIfAbandoned && cur?.pendingLogin === true && !cur?.detectedEmail) {
+                await api("/api/accounts/delete", { method: "POST", body: { id: accountId, deleteProfile: true, pendingOnly: true, createdAt: cur.createdAt } });
+                await refreshState();
+                showToast("登录未完成，已自动清理临时账号");
               }
             } catch {}
           }
@@ -125,6 +136,9 @@
   }
 
   function statusBadge(acc) {
+    if (acc.pendingLogin && acc.lastStatus !== "ready") {
+      return '<span class="pill warn">等待登录中</span>';
+    }
     if (acc.lastStatus === "ready") {
       return acc.browserRunning
         ? '<span class="pill ok">就绪 · 在线</span>'
@@ -243,8 +257,8 @@
     const summaryEl = $("summaryPill");
     if (summaryEl) {
       summaryEl.textContent = runningCount > 0
-        ? `${list.length} 槽位 · ${runningCount} 在线`
-        : `${list.length} 槽位`;
+        ? `${list.length} 账号 · ${runningCount} 在线`
+        : `${list.length} 账号`;
     }
 
     sel.innerHTML = list
@@ -254,7 +268,7 @@
     window.AzureLensChat?.syncAccounts(list);
 
     if (!list.length) {
-      box.innerHTML = '<p class="muted">暂无账号槽位</p>';
+      box.innerHTML = '<p class="muted">暂无账号，点击右上角「+ 添加账号」直接登录</p>';
       return;
     }
 
@@ -289,13 +303,15 @@
             <button class="btn btn-sm" data-act="login" data-id="${esc(a.id)}">打开登录窗</button>
             <button class="btn btn-sm" data-act="inspect" data-id="${esc(a.id)}">检测状态</button>
             ${a.browserRunning ? `<button class="btn btn-sm" data-act="stop" data-id="${esc(a.id)}">休眠关闭</button>` : ""}
-            ${list.length > 1 ? `<button class="btn danger btn-sm" data-act="delete" data-id="${esc(a.id)}">删除</button>` : ""}
+            ${a.pendingLogin && a.lastStatus !== "ready"
+              ? `<button class="btn danger btn-sm" data-act="delete" data-id="${esc(a.id)}" data-created="${esc(String(a.createdAt || ""))}">取消添加</button>`
+              : list.length > 1 ? `<button class="btn danger btn-sm" data-act="delete" data-id="${esc(a.id)}">删除</button>` : ""}
           </div>
           ${editingAccountId === a.id ? `
             <div class="slot-edit-form">
               <div class="form-grid">
                 <div class="form-row">
-                  <label>槽位名称（留空自动用 Google 账号名）</label>
+                  <label>账号名称（留空自动用 Google 账号名）</label>
                   <input type="text" id="editLabel_${esc(a.id)}" value="${esc(a.customLabel ? a.label : "")}" placeholder="${esc(a.accountDisplayName || a.label || "留空自动读取 Google 账号名")}" />
                 </div>
                 <div class="form-row">
@@ -389,14 +405,14 @@
     if (note) {
       const activeAcc = (state?.accounts || []).find((a) => a.isActive) || state?.accounts?.[0];
       const consentTip = (!locked || isTaskOnly) && activeAcc && activeAcc.taskConsentStatus !== "accepted"
-        ? `<br/>💡 <strong>账号「${esc(activeAcc.label)}」任务模式${activeAcc.taskConsentStatus === "required" ? "需要手动授权" : "尚未确认授权"}：</strong>新账号首次用任务模式发消息时 Google 会弹出「将任务交给 Gemini」确认窗，请在「账号槽位」中打开原网页切到「任务」点一次「继续」即可永久解锁。`
+        ? `<br/>💡 <strong>账号「${esc(activeAcc.label)}」任务模式${activeAcc.taskConsentStatus === "required" ? "需要手动授权" : "尚未确认授权"}：</strong>新账号首次用任务模式发消息时 Google 会弹出「将任务交给 Gemini」确认窗，请在「账号账号」中打开原网页切到「任务」点一次「继续」即可永久解锁。`
         : "";
       if (modSel.value === "Carbon") {
         note.innerHTML = `提示：<strong>4 Carbon</strong>（代码和复杂工作）仅 Google AI Ultra 订阅解锁；Pro 及以下账号检测到锁定会自动回退沿用当前可用模型。${consentTip}`;
       } else if (!locked) {
         note.innerHTML = `提示：当前为<strong>自动判断模式</strong>——基础查资料/纯一次性查询自动用「对话」，长难推理/规划/代码分析与写代码自动用「任务」。${consentTip}`;
       } else if (isTaskOnly) {
-        note.innerHTML = `提示：已限定仅使用「任务」模式（无思考等级与 Deep Research 选项）；每个账号的任务授权状态可在「账号槽位」页独立查看。${consentTip}`;
+        note.innerHTML = `提示：已限定仅使用「任务」模式（无思考等级与 Deep Research 选项）；每个账号的任务授权状态可在「账号账号」页独立查看。${consentTip}`;
       } else {
         note.textContent = "提示：已限定仅使用「对话」模式，可自由组合模型档位、思考等级（低 / 中 / 高）及 Deep Research；4 Carbon 仅 Ultra 账号可用。";
       }
@@ -428,8 +444,8 @@
     }
     if (needTip && noticeText) {
       noticeText.innerHTML = selAcc.taskConsentStatus === "required"
-        ? `⚠ <strong>槽位「${esc(selAcc.label)}」任务模式需要授权：</strong>上次已被 Google「将任务交给 Gemini」免责弹窗拦截，请先在原网页切到「任务」手动点一次「继续」。`
-        : `💡 <strong>槽位「${esc(selAcc.label)}」任务模式待确认：</strong>若该账号从未用过「任务」模式，首次发送会被 Google 条款弹窗拦截；请先在原网页点一次「继续」解锁（成功跑完一次任务会自动转绿）。`;
+        ? `⚠ <strong>账号「${esc(selAcc.label)}」任务模式需要授权：</strong>上次已被 Google「将任务交给 Gemini」免责弹窗拦截，请先在原网页切到「任务」手动点一次「继续」。`
+        : `💡 <strong>账号「${esc(selAcc.label)}」任务模式待确认：</strong>若该账号从未用过「任务」模式，首次发送会被 Google 条款弹窗拦截；请先在原网页点一次「继续」解锁（成功跑完一次任务会自动转绿）。`;
     }
     const autoOpt = modSel.querySelector('option[value="auto"]');
     if (autoOpt) autoOpt.disabled = isTask;
@@ -666,28 +682,42 @@
     } catch (e) { showToast(e.message); }
   });
 
-  $("btnAddSlotToggle").addEventListener("click", () => $("addSlotForm").classList.toggle("hidden"));
-  $("btnCancelAdd").addEventListener("click", () => $("addSlotForm").classList.add("hidden"));
+  function setProxyFormVisible(visible) {
+    $("addSlotForm").classList.toggle("hidden", !visible);
+    $("btnAddProxyToggle").setAttribute("aria-expanded", String(visible));
+  }
 
-  $("addSlotForm").addEventListener("submit", async (ev) => {
-    ev.preventDefault();
+  async function handleQuickAddAndLogin(body = {}) {
+    const btn = $("btnAddSlotToggle");
+    const submit = $("addSlotForm").querySelector('[type="submit"]');
+    if (btn.disabled) return;
+    btn.disabled = submit.disabled = true;
+    btn.textContent = "正在打开登录窗...";
     try {
-      const r = await api("/api/accounts", {
-        method: "POST",
-        body: {
-          label: $("newLabel").value.trim(),
-          note: $("newNote").value.trim(),
-          proxy: $("newProxy").value.trim()
-        }
-      });
+      const r = await api("/api/accounts/add-and-login", { method: "POST", body });
       state = r.state;
-      $("newLabel").value = "";
-      $("newNote").value = "";
-      $("newProxy").value = "";
-      $("addSlotForm").classList.add("hidden");
+      $("addSlotForm").reset();
+      setProxyFormVisible(false);
       renderAll();
-      showToast(`已创建槽位「${r.account.label}」`);
+      startAutoLoginWatch(r.account.id, { cleanupIfAbandoned: !r.reused, isNew: true });
+      showToast("已打开登录窗，请登录 Google 账号，完成后将自动识别并保存");
     } catch (e) { showToast(e.message); }
+    finally {
+      btn.disabled = submit.disabled = false;
+      btn.textContent = "+ 添加账号";
+    }
+  }
+  window.__lensAddAndLogin = handleQuickAddAndLogin;
+  $("btnAddSlotToggle").addEventListener("click", () => handleQuickAddAndLogin());
+  $("btnAddProxyToggle").addEventListener("click", () => setProxyFormVisible($("addSlotForm").classList.contains("hidden")));
+  $("btnCancelAdd").addEventListener("click", () => setProxyFormVisible(false));
+  $("addSlotForm").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    handleQuickAddAndLogin({
+      label: $("newLabel").value.trim(),
+      note: $("newNote").value.trim(),
+      proxy: $("newProxy").value.trim()
+    });
   });
 
   $("accountsList").addEventListener("click", async (ev) => {
@@ -736,7 +766,7 @@
         const r = await api("/api/accounts/activate", { method: "POST", body: { id } });
         state = r.state;
         renderAll();
-        showToast("已切换默认激活槽位");
+        showToast("已切换默认激活账号");
       } else if (act === "login") {
         const r = await api("/api/accounts/open-login", { method: "POST", body: { id } });
         state = r.state;
@@ -753,12 +783,12 @@
         const r = await api("/api/accounts/usage", { method: "POST", body: { id, forceRefresh: true } });
         state = r.state;
         renderAll();
-        if (r.loginRequired) showToast("该槽位尚未登录 Google 账号");
+        if (r.loginRequired) showToast("该账号尚未登录 Google 账号");
         else if (r.challengeRequired) showToast("触发安全验证，请打开登录窗处理");
         else if (r.usageQuota) showToast("双额度已更新");
         else showToast("未能解析该账号的额度页面");
       } else if (act === "inspect") {
-        showToast("正在连接探测槽位状态...");
+        showToast("正在连接探测账号状态...");
         const r = await api("/api/accounts/inspect", { method: "POST", body: { id, autoLaunch: true } });
         state = r.state;
         renderAll();
@@ -767,13 +797,14 @@
         const r = await api("/api/accounts/stop", { method: "POST", body: { id } });
         state = r.state;
         renderAll();
-        showToast("已休眠关闭该槽位浏览器");
+        showToast("已休眠关闭该账号浏览器");
       } else if (act === "delete") {
-        if (!await window.askPanel(`确定删除槽位 ${id} 及其独立 Profile 目录吗？`)) return;
-        const r = await api("/api/accounts/delete", { method: "POST", body: { id, deleteProfile: true } });
+        const isPending = act === "delete" && ev.target.closest("button[data-created]") && ev.target.closest("button[data-created]").dataset.created;
+        if (!isPending && !await window.askPanel(`确定移除账号 ${id} 及其独立浏览器数据吗？`)) return;
+        const r = await api("/api/accounts/delete", { method: "POST", body: { id, deleteProfile: true, ...(isPending ? { pendingOnly: true, createdAt: Number(isPending) } : {}) } });
         state = r.state;
         renderAll();
-        showToast("已删除槽位");
+        showToast("已移除账号");
       }
     } catch (e) {
       showToast(e.message);
@@ -953,7 +984,7 @@
       case "cfgMinimized":
         return payload.launchMinimized ? "已开启「后台拉起浏览器最小化」" : "已关闭「后台拉起浏览器最小化」";
       case "cfgAutoStop":
-        return payload.autoStopPreviousAccount ? "已开启「切换账号自动休眠旧槽位浏览器」" : "已关闭「切换账号自动休眠旧槽位浏览器」";
+        return payload.autoStopPreviousAccount ? "已开启「切换账号自动休眠旧账号浏览器」" : "已关闭「切换账号自动休眠旧账号浏览器」";
       case "cfgAppMode":
         return payload.appWindowMode ? "已开启「原网页纯净独立窗口 (--app)」" : "已关闭「原网页纯净独立窗口 (--app)」";
       case "cfgAvoidWidget":
@@ -1089,7 +1120,7 @@
       });
       $("benchResultBox").classList.remove("hidden");
       $("benchMeta").innerHTML = `
-        <span>槽位: ${esc(r.accountLabel)}</span>
+        <span>账号: ${esc(r.accountLabel)}</span>
         <span>耗时: ${((r.durationMs || 0) / 1000).toFixed(1)}s</span>
         ${r.modelDetected ? `<span>模型: ${esc(r.modelDetected)}</span>` : ""}
         ${r.chatUrl ? `<span>对话: ${esc(r.chatUrl)}</span>` : ""}
@@ -1138,7 +1169,7 @@
       const active = (state?.accounts || []).find((a) => a.isActive) || state?.accounts?.[0];
       const shouldAuto = Boolean(active && (active.browserRunning || active.lastStatus === "ready"));
       window.AzureLensChat?.syncState({ autoLaunch: shouldAuto, silent: true });
-      // 对已打开登录窗但尚未识别完毕的槽位自动后台检测
+      // 对已打开登录窗但尚未识别完毕的账号自动后台检测
       for (const a of state?.accounts || []) {
         if (a.browserRunning && (a.lastStatus !== "ready" || !a.detectedEmail || !a.accountAvatarDataUrl)) {
           startAutoLoginWatch(a.id, 12);

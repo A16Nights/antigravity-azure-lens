@@ -145,7 +145,7 @@ test("P1: listWebChats 过滤 hiddenChatKeywords 后 total 不含隐藏会话数
   assert.ok(block.includes("getRiskCooldown") && block.includes("_withLaunchLock") && block.includes("_applyStealth") && block.includes("markRiskCooldown"), "应接入反风控与启动锁");
 });
 
-test("P1: index.html 为 UTF-8 无 BOM 且包含云端隐私控件与 v1.1.1", () => {
+test("P1: index.html 为 UTF-8 无 BOM 且包含云端隐私控件与 v1.1.4", () => {
   const buf = fs.readFileSync(new URL("../sidecars/lens/index.html", import.meta.url));
   assert.equal(buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf, false, "不应包含 UTF-8 BOM");
   const html = buf.toString("utf8");
@@ -153,8 +153,95 @@ test("P1: index.html 为 UTF-8 无 BOM 且包含云端隐私控件与 v1.1.1", (
   assert.ok(html.includes("setAllowCloudChatRead"), "应包含 setAllowCloudChatRead 开关");
   assert.ok(html.includes("setHiddenChatKeywords"), "应包含 setHiddenChatKeywords 输入框");
   assert.ok(html.includes("hiddenKeywordsPreview"), "应包含 hiddenKeywordsPreview 预览容器");
-  assert.ok(html.includes("v1.1.1"), "版本号应更新为 v1.1.1");
+  assert.ok(html.includes("+ 添加账号"));
+  assert.ok(html.includes("btnAddProxyToggle"));
+  assert.ok(html.includes("v1.1.4"), "版本号应更新为 v1.1.4");
   assert.equal(html.includes("\uFFFD"), false, "不应包含乱码替换符 U+FFFD");
+});
+
+test("P1: addAccount pendingLogin 草稿在登录就绪后自动清除", async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "lens-p1-store-"));
+  try {
+    const { LensStore } = await import("../lib/lens-store.mjs");
+    const store = new LensStore(dataDir);
+    const acc = store.addAccount({ pendingLogin: true });
+    assert.equal(acc.pendingLogin, true);
+    assert.equal(acc.label, "登录中的新账号");
+    const before = store.getConfig().accounts.find((a) => a.id === acc.id);
+    assert.equal(before.pendingLogin, true, "pendingLogin 应持久化到配置");
+    store.updateAccount(acc.id, { lastStatus: "ready", detectedEmail: "test@example.com" });
+    const after = store.getConfig().accounts.find((a) => a.id === acc.id);
+    assert.equal(after.pendingLogin, false, "登录就绪后应自动清除 pendingLogin");
+    assert.equal(after.detectedEmail, "test@example.com");
+  } finally {
+    try { fs.rmSync(dataDir, { recursive: true, force: true }); } catch {}
+  }
+});
+
+test("P1: POST /api/accounts/add-and-login 打开登录窗失败时自动回滚不残留空槽位", async () => {
+  const { spawn } = await import("node:child_process");
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "azure-lens-p1-"));
+  const port = 30000 + Math.floor(Math.random() * 20000);
+  const serverPath = new URL("../sidecars/lens/server.mjs", import.meta.url);
+  const cfgPath = path.join(dataDir, "config.json");
+  // 构造已有一个已登录主号的完整配置，并指定被安全校验拦截的非法扩展名 browserPath，确保走新建分支且 openLoginWindow 同步抛错不拉起真实浏览器
+  fs.writeFileSync(cfgPath, JSON.stringify({
+    version: 1,
+    activeAccountId: "slot-1",
+    browserPath: path.join(dataDir, "invalid-browser.bat"),
+    accounts: [{
+      id: "slot-1",
+      label: "已登录主号",
+      customLabel: false,
+      note: "",
+      proxy: "",
+      port: 29991,
+      detectedEmail: "main@example.com",
+      accountDisplayName: "已登录主号",
+      lastStatus: "ready",
+      lastCheckedAt: Date.now(),
+      createdAt: Date.now()
+    }]
+  }), "utf8");
+  const child = spawn(process.execPath, [serverPath.pathname.replace(/^\/([A-Za-z]:)/, "$1")], {
+    env: {
+      ...process.env,
+      AZURE_LENS_DATA_DIR: dataDir,
+      ANTIGRAVITY_SIDECAR_WEB_PORT: String(port),
+      ANTIGRAVITY_SIDECAR_UI_TOKEN: "",
+      ANTIGRAVITY_SIDECAR_AUTH_TOKEN: "",
+      ANTIGRAVITY_SIDECAR_WEB_TOKEN: ""
+    },
+    stdio: "ignore"
+  });
+  const base = `http://127.0.0.1:${port}`;
+  async function waitReady(retries = 60) {
+    for (let i = 0; i < retries; i++) {
+      try {
+        const r = await fetch(`${base}/api/state`);
+        if (r.ok) return;
+      } catch {}
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    throw new Error("sidecar 未在限定时间内就绪");
+  }
+  try {
+    await waitReady();
+    const before = (await (await fetch(`${base}/api/state`)).json()).accounts.length;
+    const r = await fetch(`${base}/api/accounts/add-and-login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ label: "临时测试账号" })
+    });
+    assert.equal(r.ok, false, "打开登录窗失败应返回错误");
+    const after = (await (await fetch(`${base}/api/state`)).json()).accounts;
+    assert.equal(after.length, before, "失败后不应残留多余空槽位");
+    assert.equal(after.some((a) => a.label === "临时测试账号"), false, "临时账号应被彻底回滚删除");
+  } finally {
+    child.kill();
+    await new Promise((r) => setTimeout(r, 300));
+    try { fs.rmSync(dataDir, { recursive: true, force: true }); } catch {}
+  }
 });
 
 test("P1: Sidecar POST /api/settings 可持久化云端隐私配置并读回", async () => {
@@ -162,7 +249,7 @@ test("P1: Sidecar POST /api/settings 可持久化云端隐私配置并读回", a
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "azure-lens-p1-"));
   const port = 30000 + Math.floor(Math.random() * 20000);
   const serverPath = new URL("../sidecars/lens/server.mjs", import.meta.url);
-  const child = spawn(process.execPath, [decodeURIComponent(serverPath.pathname).replace(/^\/([A-Za-z]:)/, "$1")], {
+  const child = spawn(process.execPath, [serverPath.pathname.replace(/^\/([A-Za-z]:)/, "$1")], {
     env: {
       ...process.env,
       AZURE_LENS_DATA_DIR: dataDir,

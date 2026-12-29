@@ -11,7 +11,7 @@
   <a href="https://github.com/A16Nights/antigravity-azure-lens/releases"><img src="https://img.shields.io/github/v/release/A16Nights/antigravity-azure-lens?style=flat-square&label=Release&color=6366f1&labelColor=1e293b" alt="Release"></a>
   <a href="https://github.com/A16Nights/antigravity-azure-lens/stargazers"><img src="https://img.shields.io/github/stars/A16Nights/antigravity-azure-lens?style=flat-square&label=Stars&color=f59e0b&labelColor=1e293b" alt="Stars"></a>
   <img src="https://img.shields.io/badge/Google_Antigravity-Native_Plugin-3b82f6?style=flat-square&labelColor=1e293b" alt="Antigravity">
-  <img src="https://img.shields.io/badge/Version-v1.1.1-8b5cf6?style=flat-square&labelColor=1e293b" alt="v1.1.1">
+  <img src="https://img.shields.io/badge/Version-v1.1.4-8b5cf6?style=flat-square&labelColor=1e293b" alt="v1.1.4">
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.0.0-10b981?style=flat-square&labelColor=1e293b" alt="Node.js">
   <img src="https://img.shields.io/badge/Dependencies-Zero-06b6d4?style=flat-square&labelColor=1e293b" alt="Zero Deps">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-6366f1?style=flat-square&labelColor=1e293b" alt="License"></a>
@@ -167,7 +167,7 @@ git clone https://github.com/A16Nights/antigravity-azure-lens.git "$env:USERPROF
 git clone https://github.com/A16Nights/antigravity-azure-lens.git ~/.gemini/config/plugins/azure-lens
 ```
 
-重启或重载 Antigravity（`Ctrl+R`），在 **Plugins** 面板启用 **苍蓝星瞳——多账号 Gemini 网页副脑**，在左侧栏打开后进入「账号槽位」点「打开登录窗」完成首次 Google 登录即可畅用。
+重启或重载 Antigravity（`Ctrl+R`），在 **Plugins** 面板启用 **苍蓝星瞳——多账号 Gemini 网页副脑**，在左侧栏打开后进入「账号管理」，点 **「+ 添加账号」** 直接打开独立浏览器登录窗。登录后自动识别昵称、邮箱、会员等级与高清头像；需要先设置代理或备注时，选「带代理添加」。
 
 <h2 id="storage">
 <picture>

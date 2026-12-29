@@ -122,6 +122,11 @@ const TOOLS = [
           type: "string",
           description: "switch/inspect 时的目标槽位 ID 或昵称"
         },
+        openLogin: {
+          type: "boolean",
+          default: false,
+          description: "add 时立即打开可见登录窗，默认仅创建账号"
+        },
         label: {
           type: "string",
           description: "add 时的槽位显示名称（如“Pro 主号”“备用号 B”）"
@@ -317,8 +322,19 @@ async function handleToolCall(name, args = {}) {
         const acc = store.addAccount({
           label: args.label,
           note: args.note,
-          proxy: args.proxy
+          proxy: args.proxy,
+          pendingLogin: args.openLogin === true
         });
+        if (args.openLogin === true) {
+          try {
+            const login = await browser.openLoginWindow(acc.id);
+            return okResult({ ok: true, added: acc, login });
+          } catch (err) {
+            await browser.stopAccount(acc.id).catch(() => {});
+            store.removeAccount(acc.id, { deleteProfile: true });
+            throw err;
+          }
+        }
         return okResult({
           ok: true,
           added: acc,
@@ -395,7 +411,7 @@ async function handleMessage(msg) {
           result: {
             protocolVersion: params?.protocolVersion || PROTOCOL_VERSION,
             capabilities: { tools: {} },
-            serverInfo: { name: "azure-lens", version: "1.1.3" }
+            serverInfo: { name: "azure-lens", version: "1.1.4" }
           }
         });
         return;

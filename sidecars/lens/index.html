@@ -14,21 +14,21 @@
       <div class="brand">
         <span class="brand-dot" aria-hidden="true"></span>
         <span class="brand-title">苍蓝星瞳</span>
-        <span id="summaryPill" class="pill-count">1 槽位</span>
+        <span id="summaryPill" class="pill-count">1 账号</span>
         <span id="isolationPill" class="native-pill on" title="侧栏原生对话与 Antigravity MCP 后台干活使用同一浏览器内的两个独立标签页，互不干扰">● 双标签隔离</span>
       </div>
       <div class="top-actions">
-        <button id="btnRefresh" class="btn btn-sm btn-icon" title="刷新槽位与状态">↻</button>
+        <button id="btnRefresh" class="btn btn-sm btn-icon" title="刷新账号与状态">↻</button>
         <button id="btnStopAll" class="btn btn-sm" title="关闭全部托管浏览器释放内存">休眠全部</button>
         <button id="btnThemeToggle" class="btn btn-sm btn-icon" title="切换明暗主题">🌙</button>
-        <button id="agy-upd-btn" type="button" class="btn btn-sm ver-pill" title="苍蓝星瞳 v1.1.1">v1.1.1</button>
+        <button id="agy-upd-btn" type="button" class="btn btn-sm ver-pill" title="苍蓝星瞳 v1.1.4">v1.1.4</button>
       </div>
     </header>
 
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="chat">Gemini 对话</button>
       <button class="tab" data-tab="history">执行监控</button>
-      <button class="tab" data-tab="accounts">账号槽位</button>
+      <button class="tab" data-tab="accounts">账号管理</button>
       <button class="tab" data-tab="bench">副脑派单</button>
       <button class="tab" data-tab="proxy">代理与风控</button>
       <button class="tab" data-tab="settings">引擎设置</button>
@@ -56,7 +56,7 @@
             </div>
             <div class="gm-rail-bottom">
               <button type="button" id="btnRailSettings" class="gm-rail-btn" title="设置" data-gm-ico="settings"></button>
-              <button type="button" id="btnRailAccount" class="gm-rail-avatar-btn" title="切换 Google 账号槽位">
+              <button type="button" id="btnRailAccount" class="gm-rail-avatar-btn" title="切换 Google 账号">
                 <span id="railAccountAvatar" class="gm-side-avatar"><span class="gm-avatar-fallback">G</span></span>
               </button>
             </div>
@@ -126,10 +126,10 @@
             </div>
 
             <div class="gm-side-footer">
-              <button type="button" id="btnSideAccount" class="gm-side-acc-btn" title="切换 Google 账号槽位">
+              <button type="button" id="btnSideAccount" class="gm-side-acc-btn" title="切换 Google 账号">
                 <span id="sideAccountAvatar" class="gm-side-avatar"><span class="gm-avatar-fallback">G</span></span>
                 <span class="gm-side-acc-meta">
-                  <span id="sideAccountName" class="gm-side-acc-name">默认槽位</span>
+                  <span id="sideAccountName" class="gm-side-acc-name">默认账号</span>
                   <span id="sideAccountTier" class="gm-side-acc-tier hidden"></span>
                 </span>
               </button>
@@ -184,7 +184,7 @@
         <div class="gm-main-col">
           <div class="gm-main-topbar">
             <div class="gm-main-top-left">
-              <select id="chatAccount" class="gm-acc-pill-select" title="切换当前 Google 账号槽位"></select>
+              <select id="chatAccount" class="gm-acc-pill-select" title="切换当前 Google 账号"></select>
               <span id="chatStatusPill" class="native-pill">○ 待机</span>
             </div>
             <div class="gm-main-top-right">
@@ -197,7 +197,7 @@
           </div>
 
           <div id="chatAuthBanner" class="chat-auth-banner hidden">
-            <span id="chatAuthText">当前槽位需要登录 Google 账号或完成安全验证，请点右侧按钮在可见窗口中手动完成。</span>
+            <span id="chatAuthText">当前账号需要登录 Google 账号或完成安全验证，请点右侧按钮在可见窗口中手动完成。</span>
             <button id="btnChatOpenLogin" class="btn btn-sm primary">打开登录窗口</button>
           </div>
 
@@ -354,34 +354,35 @@
       </div>
     </section>
 
-    <!-- 2. 账号槽位页 -->
+    <!-- 2. 账号管理页 -->
     <section id="tab-accounts" class="panel hidden">
       <div class="card">
         <div class="card-head">
           <div>
-            <h3>多账号独立槽位</h3>
-            <p class="muted">每个槽位拥有物理隔离的浏览器 Profile，可登录与 Antigravity 不同的 Google 账号，一键切换互不串号。</p>
+            <h3>Google 账号管理</h3>
+            <p class="muted">点「+ 添加账号」直接打开独立登录窗，登录后自动识别昵称、邮箱、会员等级与高清头像；每个账号物理隔离互不串号。</p>
           </div>
-          <button id="btnAddSlotToggle" class="btn primary btn-sm">+ 新增槽位</button>
+          <div class="form-actions">
+            <button id="btnAddSlotToggle" class="btn primary btn-sm" title="直接打开独立登录窗添加 Google 账号">+ 添加账号</button>
+            <button id="btnAddProxyToggle" class="btn btn-sm" title="为新账号预设独立代理或备注后再打开登录窗">带代理添加</button>
+          </div>
         </div>
 
         <form id="addSlotForm" class="subcard hidden">
-          <div class="form-grid">
-            <div class="form-row">
-              <label>槽位名称（可选）</label>
-              <input id="newLabel" type="text" placeholder="留空自动读取登录后的 Google 账号名" />
-            </div>
-            <div class="form-row">
-              <label>备注说明</label>
-              <input id="newNote" type="text" placeholder="例如：适合 Deep Research 与长文档" />
-            </div>
+          <div class="form-row">
+            <label for="newProxy">独立代理（可选）</label>
+            <input id="newProxy" type="text" placeholder="如 http://127.0.0.1:7890" />
           </div>
           <div class="form-row">
-            <label>独立代理（可选）</label>
-            <input id="newProxy" type="text" placeholder="留空继承全局/系统代理，如 http://127.0.0.1:7890" />
+            <label for="newNote">备注说明（可选）</label>
+            <input id="newNote" type="text" placeholder="如：工作账号" />
+          </div>
+          <div class="form-row">
+            <label for="newLabel">账号昵称（可选）</label>
+            <input id="newLabel" type="text" placeholder="留空自动识别" />
           </div>
           <div class="form-actions">
-            <button type="submit" class="btn primary btn-sm">创建槽位</button>
+            <button type="submit" class="btn primary btn-sm">打开登录窗</button>
             <button type="button" id="btnCancelAdd" class="btn btn-sm">取消</button>
           </div>
         </form>
@@ -401,7 +402,7 @@
         </div>
         <div class="form-grid">
           <div class="form-row">
-            <label>使用账号槽位</label>
+            <label>使用账号</label>
             <select id="benchAccount" class="ctrl"></select>
           </div>
           <div class="form-row">
@@ -499,9 +500,9 @@
     <!-- 5. 专用代理与反风控设置页 -->
     <section id="tab-proxy" class="panel hidden">
       <div class="card">
-        <h3>专用代理配置（全局 + 分槽位出口隔离）</h3>
+        <h3>专用代理配置（全局 + 分账号出口隔离）</h3>
         <p class="muted" style="margin:-4px 0 12px;font-size:12px;">
-          留空时沿用系统网络/代理。后续若有更干净的专用节点，可在此配置全局专用代理，或为每个账号槽位分配不同端口以实现出口 IP 隔离。修改代理后点击下方「休眠全部浏览器」即可按新代理重启生效。
+          留空时沿用系统网络/代理。后续若有更干净的专用节点，可在此配置全局专用代理，或为每个账号分配不同端口以实现出口 IP 隔离。修改代理后点击下方「休眠全部浏览器」即可按新代理重启生效。
         </p>
         <div class="form-row">
           <label>全局专用代理（支持 http:// / https:// / socks5://）</label>
@@ -517,7 +518,7 @@
           <input id="cfgProxyBypass" type="text" placeholder="localhost;127.0.0.1" />
         </div>
         <div class="form-row" style="margin-top:12px;">
-          <label>各账号槽位独立专用代理（留空自动继承上方全局代理）</label>
+          <label>各账号独立专用代理（留空自动继承上方全局代理）</label>
           <div id="proxySlotList" class="proxy-slot-list"></div>
         </div>
         <div class="form-actions" style="margin-top:10px;">
@@ -645,7 +646,7 @@
           <label><input id="cfgMinimized" type="checkbox" /> 后台自动拉起浏览器时最小化（原生对话模式完全支持最小化静默运行，零黑屏零打扰）</label>
         </div>
         <div class="check-row">
-          <label><input id="cfgAutoStop" type="checkbox" /> 切换账号槽位时自动休眠旧槽位浏览器（活跃对话槽位自动受保护不被强关）</label>
+          <label><input id="cfgAutoStop" type="checkbox" /> 切换账号时自动休眠旧账号浏览器（活跃对话账号自动受保护不被强关）</label>
         </div>
         <div class="check-row">
           <label><input id="cfgAppMode" type="checkbox" checked /> 「原网页」使用无地址栏/无书签栏的纯净独立窗口（<code>--app</code> 模式，默认开启）</label>

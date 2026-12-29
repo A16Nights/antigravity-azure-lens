@@ -617,6 +617,42 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
+      if (pathname === "/api/accounts/add-and-login") {
+        const { label, note, proxy } = body;
+        const cfg = store.getConfig();
+        const only = cfg.accounts.length === 1 ? cfg.accounts[0] : null;
+        const reused = Boolean(only && !only.detectedEmail && !only.accountDisplayName &&
+          only.lastStatus === "uninitialized" && !only.customLabel && !only.pendingLogin &&
+          !only.browserRunning && (!only.proxy || !proxy || only.proxy === proxy) &&
+          !(await browser.probeCdp(only.port)).alive);
+        const prevSnapshot = reused ? { label: only.label, customLabel: Boolean(only.customLabel), note: only.note || "", proxy: only.proxy || "" } : null;
+        const patch = {};
+        if (typeof label === "string" && label.trim()) patch.label = label.trim();
+        if (typeof note === "string" && note.trim()) patch.note = note.trim();
+        if (typeof proxy === "string" && proxy.trim()) patch.proxy = proxy.trim();
+        const acc = reused
+          ? (Object.keys(patch).length ? store.updateAccount(only.id, patch) : only)
+          : store.addAccount({ label, note, proxy, pendingLogin: true });
+        let resLogin;
+        try {
+          resLogin = await browser.openLoginWindow(acc.id);
+        } catch (err) {
+          if (!reused) {
+            await browser.stopAccount(acc.id).catch(() => {});
+            store.removeAccount(acc.id, { deleteProfile: true, allowEmpty: true });
+          } else if (prevSnapshot && Object.keys(patch).length) {
+            store.updateAccount(acc.id, {
+              label: prevSnapshot.customLabel ? prevSnapshot.label : "",
+              note: prevSnapshot.note,
+              proxy: prevSnapshot.proxy
+            });
+          }
+          throw err;
+        }
+        sendJson(res, 200, { ...resLogin, ok: true, account: store.resolveAccount(acc.id) || acc, reused, state: await buildFullState() });
+        return;
+      }
+
       if (pathname === "/api/accounts/update") {
         const acc = store.updateAccount(body.id, body);
         sendJson(res, 200, { ok: true, account: acc, state: await buildFullState() });
@@ -630,8 +666,18 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (pathname === "/api/accounts/delete") {
-        await browser.stopAccount(body.id).catch(() => {});
-        const removed = store.removeAccount(body.id, { deleteProfile: Boolean(body.deleteProfile) });
+        const canDelete = () => {
+          if (!body.pendingOnly) return true;
+          const acc = store.resolveAccount(body.id);
+          return acc?.pendingLogin === true && !acc.detectedEmail && acc.lastStatus !== "ready" && String(acc.createdAt) === String(body.createdAt);
+        };
+        if (canDelete()) await browser.stopAccount(body.id).catch(() => {});
+        if (!canDelete()) {
+          sendJson(res, 200, { ok: true, removed: null, state: await buildFullState() });
+          return;
+        }
+        const keepAtLeastOne = !(body.pendingOnly === true);
+        const removed = store.removeAccount(body.id, { deleteProfile: Boolean(body.deleteProfile), allowEmpty: !keepAtLeastOne });
         sendJson(res, 200, { ok: true, removed, state: await buildFullState() });
         return;
       }
