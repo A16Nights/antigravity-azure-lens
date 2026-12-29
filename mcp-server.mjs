@@ -331,7 +331,7 @@ async function handleToolCall(name, args = {}) {
             return okResult({ ok: true, added: acc, login });
           } catch (err) {
             await browser.stopAccount(acc.id).catch(() => {});
-            store.removeAccount(acc.id, { deleteProfile: true });
+            store.removeAccount(acc.id, { deleteProfile: true, allowEmpty: true });
             throw err;
           }
         }

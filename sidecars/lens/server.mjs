@@ -623,7 +623,7 @@ const server = http.createServer(async (req, res) => {
         const only = cfg.accounts.length === 1 ? cfg.accounts[0] : null;
         const reused = Boolean(only && !only.detectedEmail && !only.accountDisplayName &&
           only.lastStatus === "uninitialized" && !only.customLabel && !only.pendingLogin &&
-          !only.browserRunning && (!only.proxy || !proxy || only.proxy === proxy) &&
+          !only.browserRunning && (!only.proxy || only.proxy === String(proxy || "").trim()) &&
           !(await browser.probeCdp(only.port)).alive);
         const prevSnapshot = reused ? { label: only.label, customLabel: Boolean(only.customLabel), note: only.note || "", proxy: only.proxy || "" } : null;
         const patch = {};
