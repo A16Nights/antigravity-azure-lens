@@ -12,6 +12,12 @@
         "lens_batch_ask": {
           "eager": true
         },
+        "lens_wait": {
+          "eager": true
+        },
+        "lens_cancel": {
+          "eager": true
+        },
         "lens_accounts": {
           "eager": true
         },

@@ -387,6 +387,24 @@ const server = http.createServer(async (req, res) => {
       const maxBytes = (pathname === "/api/chat/save-paste-image" || pathname === "/api/chat/upload-drop") ? 24 * 1024 * 1024 : 1024 * 1024;
       const body = await readBody(req, maxBytes);
 
+      if (pathname === "/api/runs/cancel") {
+        const cancelAll = body?.cancelAll === true;
+        const targets = cancelAll
+          ? store.getActiveRuns().map((run) => run.runId)
+          : [body?.runId, ...(Array.isArray(body?.runIds) ? body.runIds : [])];
+        const ids = new Set(targets.map((id) => typeof id === "string" ? id.trim() : "")
+          .filter((id) => id && !/[\\/\0]/.test(id) && !Object.hasOwn(Object.prototype, id)));
+        if (!cancelAll && !ids.size) {
+          return sendJson(res, 400, { ok: false, error: "请提供有效的 runId、runIds 或 cancelAll: true" });
+        }
+        let cancelledCount = 0;
+        for (const id of ids) {
+          const result = store.requestCancelActiveRun(id, { reason: String(body.reason || "用户在星瞳侧栏手动中止") });
+          if (result.found) cancelledCount++;
+        }
+        return sendJson(res, 200, { ok: true, cancelledCount, activeRuns: store.getActiveRuns() });
+      }
+
       if (pathname === "/api/open-web") {
         const url = getWebUrl();
         const opened = openLocalUrlInBrowser(url);

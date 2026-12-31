@@ -11,7 +11,7 @@
   <a href="https://github.com/A16Nights/antigravity-azure-lens/releases"><img src="https://img.shields.io/github/v/release/A16Nights/antigravity-azure-lens?style=flat-square&label=Release&color=6366f1&labelColor=1e293b" alt="Release"></a>
   <a href="https://github.com/A16Nights/antigravity-azure-lens/stargazers"><img src="https://img.shields.io/github/stars/A16Nights/antigravity-azure-lens?style=flat-square&label=Stars&color=f59e0b&labelColor=1e293b" alt="Stars"></a>
   <img src="https://img.shields.io/badge/Google_Antigravity-Native_Plugin-3b82f6?style=flat-square&labelColor=1e293b" alt="Antigravity">
-  <img src="https://img.shields.io/badge/Version-v1.1.5-8b5cf6?style=flat-square&labelColor=1e293b" alt="v1.1.5">
+  <img src="https://img.shields.io/badge/Version-v1.2.0-8b5cf6?style=flat-square&labelColor=1e293b" alt="v1.2.0">
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.0.0-10b981?style=flat-square&labelColor=1e293b" alt="Node.js">
   <img src="https://img.shields.io/badge/Dependencies-Zero-06b6d4?style=flat-square&labelColor=1e293b" alt="Zero Deps">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-6366f1?style=flat-square&labelColor=1e293b" alt="License"></a>
@@ -35,17 +35,10 @@
 **苍蓝星瞳——多账号 Gemini 网页副脑**（Azure Lens）是面向 **Google Antigravity 2.35+** 的零第三方依赖原生侧栏与 MCP 副脑插件。它为每个 Google 账号分配物理隔离的真实 Chrome/Edge 浏览器 Profile 与独立 CDP 端口，在 Antigravity 侧栏中 **1:1 复刻原生 Material Design 3 Gemini 对话体验**，并实现 **Live / Worker 双标签页物理隔离**——让你在前台流畅直聊的同时，Antigravity 主脑也能在独立后台标签页静默上传本机代码/文档/PDF/图片，借助不同 Google 账号的 Gemini 订阅额度完成联网调研、Deep Research 深度研究与跨视角审阅。
 
 > [!IMPORTANT]
-> **关于 Antigravity 官方 3 分钟（`180s`）MCP 超时计时器的注意事项**：
-> Google Antigravity 宿主 `language_server`（Windows 下位于 `resources/bin/language_server.exe`）对单次 MCP 工具调用内置了硬编码的 **3 分钟（`3m0s` / `180s`）超时限制**（超时会直接报错 `MCP tool call to server ... timed out after 3m0s`）。
+> **Antigravity 官方 3 分钟 MCP 超时**
+> 自 **v1.2.0** 起，`lens_ask` / `lens_batch_ask` 采用**全异步非阻塞后台派单 + `lens_wait` / `lens_cancel` + `watch-runs.mjs` 零延迟守望**。派单毫秒级返回任务 ID，长任务在 MCP 调用之外运行，彻底规避单次调用 180 秒的限制，无需修改宿主。
 >
-> - **可能遇到的问题**：通过 `lens_ask` / `lens_batch_ask` 进行复杂深度推理（`Neon` / 任务模式）、多文件上传审阅或 **Deep Research** 深度研究时，Gemini 网页端的生成耗时经常会超过 3 分钟；一旦撞上官方计时器，Antigravity 会单方面提前断开并报错，导致主脑拿不到最终结论（即使后台网页端其实仍在继续生成）。
-> - **三条应对路径对比**：
->   1. **保守做法（不改宿主）**：耗时较长的 Deep Research 或超长深度分析建议直接在星瞳侧栏前台发起，或将大问题拆分为多个较短的子问题分批通过 `lens_ask` 派发。
->   2. **写进规则 / 长期记忆兜底（不推荐作为主力方案）**：在 `AGENTS.md` 或记忆里写明“遇到 3 分钟超时先别急着重跑，先查 `lens_history` 确认后台是否已生成完成”。**缺点**：满 3 分钟宿主依然会硬掐断，主脑得多花轮次绕弯查状态；常驻规则还会每轮占用上下文，并在其他无关任务卡顿时容易诱发多余联想，且对天然需要 4～6 分钟的 Deep Research 治标不治本。
->   3. **推荐：使用本仓库内置的可选 10 分钟补丁（默认零侵入，按需手动启用）**：我们已在 [`patches/`](./patches/) 目录提供了跨版本自适应补丁与一键双击脚本（支持 Windows x64 `language_server.exe`，仅原地改写 16 字节并自动备份 `.bak-mcp-timeout`，找不到唯一签名直接中止绝不盲改）：
->      - **启用 10 分钟超时**：先彻底退出 Antigravity，再双击运行 [`patches/apply-mcp-timeout-10m.bat`](./patches/apply-mcp-timeout-10m.bat)（或命令行 `node patches/patch-mcp-timeout.cjs --apply --timeout 600`，支持 60～3600 秒自定义）；
->      - **随时一键还原**：退出 Antigravity 后双击 [`patches/restore-mcp-timeout-3m.bat`](./patches/restore-mcp-timeout-3m.bat) 即可还原回官方 3 分钟超时；
->      - **💡 共用提示**：**苍蓝星瞳**与**[苍蓝协奏台](https://github.com/A16Nights/antigravity-external-orchestrator)**共用同一个 Antigravity 宿主补丁——**同时安装了两款插件只需在任意一个仓库里打一次补丁即可，两边（及所有其他 MCP 插件）都会同时生效，无需重复打**；每次 Antigravity 官方版本更新覆盖 `language_server.exe` 后重新双击运行一次即可。
+> 用 `lens_wait(runIds: [...], mode: "any", timeoutSec: 30)` 增量回收结果，等待超时返回实时阶段与已输出字数。长任务可在插件目录用原生后台命令运行 `node scripts/watch-runs.mjs --run-ids <id>`，完成即唤醒主脑。[`patches/`](./patches/) 仅保留供极少数旧同步插件参考。
 
 <table>
 <tr>
@@ -64,8 +57,8 @@
 每个槽位独立 Profile 与端口，支持与 Antigravity 登录不同 Google 账号互不串号；槽位名可留空自动读取真实 Google 账号名、Pro 徽章与零 CORS 2x 高清头像；支持纯净 <code>--app</code> 独立窗（默认开启）与隐形后台无感重连。
 </td>
 <td width="50%" valign="top">
-<h4>🔀 双标签物理隔离 &amp; 6 项 MCP 副脑工具</h4>
-侧栏直聊（Live）与 Antigravity MCP 后台任务（Worker）分走两个独立标签页互不抢页；支持静默上传最多 10 个本机文件、Deep Research、以及可选开启的限流自动切号重试与 <code>lens_batch_ask</code> 多账号并发调研。
+<h4>🔀 双标签物理隔离 &amp; 异步并发 MCP 工具集</h4>
+侧栏直聊（Live）与 MCP 后台任务（Worker）分用独立标签页。可并行审阅本机文件（每条任务最多 10 个）、运行 Deep Research，也可在执行监控中逐条中止。限流自动切号重试可按需开启。
 </td>
 </tr>
 </table>
@@ -113,8 +106,10 @@ flowchart LR
 
 | 工具名 | 作用 |
 | --- | --- |
-| `lens_ask` | 向指定 Google 账号槽位派发联网调研、Deep Research 或本机文件（最多 10 个）审阅任务，回收完整 Markdown 结论与续聊链接 |
-| `lens_batch_ask` | 多账号并行派发多个调研子任务（需在引擎设置中手动开启，默认关闭，最多 6 并发） |
+| `lens_ask` | 后台派发联网调研、Deep Research 或本机文件（最多 10 个）审阅任务，立即返回 `runId` |
+| `lens_batch_ask` | 并发派发最多 6 条任务，立即返回 `runIds`。默认单账号多标签页并行，可传 `multiAccount: true` 跨账号派发 |
+| `lens_wait` | 按 `runIds` 回收任一或全部任务的 Markdown 结论、续聊链接及媒体路径；等待超时返回进度，不中断后台任务 |
+| `lens_cancel` | 按 `runIds` 中止指定任务，或传 `cancelAll: true` 中止全部活跃任务，释放标签页与并发槽位 |
 | `lens_accounts` | 列出所有账号槽位状态、邮箱、模型与浏览器运行状态，支持切换激活槽位或新增槽位 |
 | `lens_open_login` | 为指定槽位打开可见真实浏览器窗口（支持纯净 `--app` 模式）供人工手动登录或过安全验证 |
 | `lens_history` | 读取最近派单历史记录 |

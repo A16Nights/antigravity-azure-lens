@@ -11,7 +11,7 @@
   <a href="https://github.com/A16Nights/antigravity-azure-lens/releases"><img src="https://img.shields.io/github/v/release/A16Nights/antigravity-azure-lens?style=flat-square&label=Release&color=6366f1&labelColor=1e293b" alt="Release"></a>
   <a href="https://github.com/A16Nights/antigravity-azure-lens/stargazers"><img src="https://img.shields.io/github/stars/A16Nights/antigravity-azure-lens?style=flat-square&label=Stars&color=f59e0b&labelColor=1e293b" alt="Stars"></a>
   <img src="https://img.shields.io/badge/Google_Antigravity-Native_Plugin-3b82f6?style=flat-square&labelColor=1e293b" alt="Antigravity">
-  <img src="https://img.shields.io/badge/Version-v1.1.5-8b5cf6?style=flat-square&labelColor=1e293b" alt="v1.1.5">
+  <img src="https://img.shields.io/badge/Version-v1.2.0-8b5cf6?style=flat-square&labelColor=1e293b" alt="v1.2.0">
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.0.0-10b981?style=flat-square&labelColor=1e293b" alt="Node.js">
   <img src="https://img.shields.io/badge/Dependencies-Zero-06b6d4?style=flat-square&labelColor=1e293b" alt="Zero Deps">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-6366f1?style=flat-square&labelColor=1e293b" alt="License"></a>
@@ -35,17 +35,10 @@
 **Azure Lens — Multi-Account Gemini Sidekick** is a zero-dependency native sidebar & MCP plugin for **Google Antigravity 2.35+**. Each Google account slot runs inside its own physically isolated Chromium browser profile and CDP port. Inside Antigravity, it delivers a **1:1 Material Design 3 Gemini chat experience** with **Live / Worker dual-tab physical isolation**—so you can chat interactively in the sidebar while Antigravity's main agent silently uploads local files, runs web research, or triggers Deep Research in a separate background tab using any connected Google account subscription.
 
 > [!IMPORTANT]
-> **Note on Antigravity's Built-in 3-Minute (`180s`) MCP Tool Timeout**:
-> Google Antigravity's host `language_server` (on Windows: `resources/bin/language_server.exe`) enforces a hardcoded **3-minute (`3m0s` / `180s`) timeout** per MCP tool call (failing with `MCP tool call to server ... timed out after 3m0s`).
+> **Antigravity’s 3-minute MCP timeout**
+> Since **v1.2.0**, `lens_ask` and `lens_batch_ask` use **fully asynchronous, non-blocking background dispatch** with `lens_wait`, `lens_cancel` and **zero-delay monitoring via `watch-runs.mjs`**. Dispatch returns IDs in milliseconds. Long jobs run outside MCP calls, avoiding the 180-second per-call limit without modifying Antigravity.
 >
-> - **Impact**: When running heavy reasoning (`Neon` / Task mode), multi-file reviews, or **Deep Research** via `lens_ask` / `lens_batch_ask`, Gemini Web responses frequently exceed 3 minutes. Once the official timer expires, Antigravity aborts the tool call and drops the result—even though the background browser tab may still be generating normally.
-> - **Three ways to handle it**:
->   1. **Without modifying Antigravity**: Run long Deep Research sessions directly in the foreground Azure Lens sidebar, or split large queries into smaller `lens_ask` calls that finish within 3 minutes.
->   2. **Rule / memory fallback (not recommended as primary)**: Instruct the agent in `AGENTS.md` or long-term memory to check `lens_history` after a 3-minute timeout instead of retrying immediately. **Drawbacks**: the host still hard-cuts at 3 minutes (forcing extra turns to poll/recover), the standing rule consumes context every turn and can trigger false-positive checks on unrelated stalls, and it does not fix long Deep Research runs.
->   3. **Recommended — use our bundled optional 10-minute patch (zero-intrusion by default)**: This repo includes a cross-version adaptive patcher and one-click scripts under [`patches/`](./patches/) (Windows x64 `language_server.exe`, patches only 16 bytes in place with automatic `.bak-mcp-timeout` backup, and aborts safely if the unique signature does not match):
->      - **Apply (10 min / `600s`)**: Completely quit Antigravity, then double-click [`patches/apply-mcp-timeout-10m.bat`](./patches/apply-mcp-timeout-10m.bat) (or run `node patches/patch-mcp-timeout.cjs --apply --timeout 600`; supports `60`–`3600` seconds).
->      - **Restore official 3 min**: Quit Antigravity and double-click [`patches/restore-mcp-timeout-3m.bat`](./patches/restore-mcp-timeout-3m.bat) to restore the official 3-minute timeout.
->      - **💡 Shared patch**: **Azure Lens** and **[External Orchestrator](https://github.com/A16Nights/antigravity-external-orchestrator)** share the exact same host patch—**if you use both plugins, you only need to apply it once from either repo** (it takes effect for both plugins and all other MCP servers). Re-run once after Antigravity updates overwrite `language_server.exe`.
+> Collect results with `lens_wait(runIds: [...], mode: "any", timeoutSec: 30)`. If the wait expires, it returns the current stage and character count. For long jobs, run `node scripts/watch-runs.mjs --run-ids <id>` as a background command from the plugin directory to wake the agent on completion. [`patches/`](./patches/) remains only as a reference for a few legacy synchronous plugins.
 
 <table>
 <tr>
@@ -64,8 +57,8 @@ Library, Scheduled Actions, Students, Gems Manager, Usage Limits (live PRO/Ultra
 Physically isolated browser profiles &amp; ports per slot; optional blank slot names auto-fill from real Google display names, Pro badges, and zero-CORS 2x PNG avatars; defaults to clean <code>--app</code> windows with seamless <code>--headless=new</code> background reconnection.
 </td>
 <td width="50%" valign="top">
-<h4>🔀 Dual-Tab Isolation &amp; 6 MCP Tools</h4>
-Interactive chat (Live) and Antigravity MCP jobs (Worker) use separate tabs without stepping on each other; supports uploading up to 10 local files, Deep Research, plus opt-in failover switching and <code>lens_batch_ask</code> parallel multi-account dispatch.
+<h4>🔀 Dual-Tab Isolation &amp; Asynchronous MCP Tools for Parallel Tasks</h4>
+Live chat and MCP workers use separate tabs. Run parallel reviews of up to 10 files per task or start Deep Research without interrupting chat. Stop individual tasks from the execution monitor. Account failover is optional.
 </td>
 </tr>
 </table>
@@ -109,8 +102,10 @@ flowchart LR
 
 | Tool | Purpose |
 | --- | --- |
-| `lens_ask` | Dispatch web research, Deep Research, or local file review (up to 10 files) to any Google account slot and retrieve clean Markdown + continuation URL |
-| `lens_batch_ask` | Dispatch multiple tasks concurrently across isolated account slots (opt-in in Settings, off by default, up to 6 concurrent) |
+| `lens_ask` | Dispatch web research, Deep Research or a local file review (up to 10 files) and immediately receive a `runId` |
+| `lens_batch_ask` | Dispatch up to 6 tasks and receive `runIds`. Use parallel tabs on one account by default or set `multiAccount: true` to use multiple accounts |
+| `lens_wait` | Collect Markdown, continuation URLs and media paths for any or all requested runs. A wait timeout returns progress without stopping the jobs |
+| `lens_cancel` | Stop selected `runIds` or set `cancelAll: true` to stop all active runs and free tabs and concurrency slots |
 | `lens_accounts` | Inspect all account slots, detected emails/models, browser status, switch active slot, or create a new slot |
 | `lens_open_login` | Open a visible real browser window (`--app` supported) for manual Google sign-in or verification |
 | `lens_history` | Read recent dispatch history |

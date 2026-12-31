@@ -42,6 +42,7 @@ window.AzureLensMonitor = (() => {
   }
 
   function statusMeta(st) {
+    if (st === "cancelled" || st === "aborted") return { cls: "warn", label: "已主动中止" };
     if (st === "ok" || st === "completed") return { cls: "ok", label: "已完成" };
     if (st === "consent_required") return { cls: "warn", label: "需授权任务模式" };
     if (st === "login_required") return { cls: "warn", label: "需手动登录" };
@@ -139,7 +140,10 @@ window.AzureLensMonitor = (() => {
               <span class="mon-badge neutral">${esc(sourceLabel(r.source))}</span>
               <span style="font-size:12px;color:var(--neko-muted,var(--muted));">${esc(r.accountLabel || r.accountId || "-")}</span>
             </div>
-            <span class="live-elapsed" data-started="${Number(r.startedAt) || Date.now()}" style="font-size:12px;font-weight:700;color:#38bdf8;">已耗时 ${fmtLiveDur(r.startedAt)}</span>
+            <div class="run-head-right">
+              <span class="live-elapsed" data-started="${Number(r.startedAt) || Date.now()}" style="font-size:12px;font-weight:700;color:#38bdf8;">已耗时 ${fmtLiveDur(r.startedAt)}</span>
+              <button type="button" class="btn btn-sm" data-cancel-run="${esc(r.runId)}" ${r.cancelRequested ? "disabled" : ""}>${r.cancelRequested ? "正在中止..." : "中止"}</button>
+            </div>
           </div>
           <div class="run-title">${esc(r.promptPreview || "(正在执行星瞳分析任务)")}</div>
           <div class="run-meta">
@@ -447,6 +451,25 @@ window.AzureLensMonitor = (() => {
   function bindEvents() {
     if (bound) return;
     bound = true;
+
+    document.getElementById("activeRunsSection")?.addEventListener("click", async (ev) => {
+      const btn = ev.target.closest("button[data-cancel-run]");
+      const runId = btn?.dataset.cancelRun;
+      if (!runId || btn.disabled) return;
+      btn.disabled = true;
+      btn.textContent = "正在中止...";
+      try {
+        const result = await ctx.api("/api/runs/cancel", { method: "POST", body: { runId } });
+        applyActiveUpdate(result.activeRuns);
+        ctx.showToast(result.cancelledCount === 0 ? "任务已不在运行中" : "已发送中止信号，后台正在释放标签页");
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "中止";
+        ctx.showToast(`中止失败：${err.message || err}`);
+      } finally {
+        schedulePoll(400);
+      }
+    });
 
     document.getElementById("btnOnlyRunning")?.addEventListener("click", (ev) => {
       onlyRunning = !onlyRunning;

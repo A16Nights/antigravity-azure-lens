@@ -119,9 +119,7 @@ test("mcp-server.mjs stdio JSON-RPC 握手与工具列表/调用", async () => {
     sendReq({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
     const r2 = await waitReply(2);
     const names = r2.result.tools.map((t) => t.name);
-    assert.deepEqual(names, ["lens_ask", "lens_list_chats",
-      "lens_read_chat",
-      "lens_doctor", "lens_accounts", "lens_open_login", "lens_history", "lens_stop_browser", "lens_batch_ask"]);
+    assert.deepEqual(names, ["lens_ask", "lens_batch_ask", "lens_wait", "lens_cancel", "lens_list_chats", "lens_read_chat", "lens_doctor", "lens_accounts", "lens_open_login", "lens_history", "lens_stop_browser"]);
 
     sendReq({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "lens_accounts", arguments: { action: "add", label: "二号机" } } });
     const r3 = await waitReply(3);
@@ -362,6 +360,8 @@ test("mcp_config.json 核心工具 Eager 暴露与 PreInvocation Hook 行为验�
   const tools = mcpCfg?.mcpServers?.["azure-lens"]?.tools || {};
   assert.equal(tools.lens_ask?.eager, true);
   assert.equal(tools.lens_batch_ask?.eager, true);
+  assert.equal(tools.lens_wait?.eager, true);
+  assert.equal(tools.lens_cancel?.eager, true);
   assert.equal(tools.lens_accounts?.eager, true);
 
   const hooksCfg = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, "hooks.json"), "utf8"));

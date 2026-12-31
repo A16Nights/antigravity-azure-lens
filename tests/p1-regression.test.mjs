@@ -178,7 +178,7 @@ test("P1: listWebChats 过滤 hiddenChatKeywords 后 total 不含隐藏会话数
   assert.ok(block.includes("getRiskCooldown") && block.includes("_withLaunchLock") && block.includes("_applyStealth") && block.includes("markRiskCooldown"), "应接入反风控与启动锁");
 });
 
-test("P1: index.html 为 UTF-8 无 BOM 且包含云端隐私控件与 v1.1.5", () => {
+test("P1: index.html 为 UTF-8 无 BOM 且包含云端隐私控件与 v1.2.0", () => {
   const buf = fs.readFileSync(new URL("../sidecars/lens/index.html", import.meta.url));
   assert.equal(buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf, false, "不应包含 UTF-8 BOM");
   const html = buf.toString("utf8");
@@ -189,7 +189,7 @@ test("P1: index.html 为 UTF-8 无 BOM 且包含云端隐私控件与 v1.1.5", (
   assert.ok(html.includes("+ 添加账号"));
   assert.ok(html.includes("btnAddProxyToggle"));
   assert.ok(html.includes('id="guestAccountCard"'));
-  assert.ok(html.includes("v1.1.5"), "版本号应更新为 v1.1.5");
+  assert.ok(html.includes("v1.2.0"), "版本号应更新为 v1.2.0");
   assert.equal(html.includes("\uFFFD"), false, "不应包含乱码替换符 U+FFFD");
 });
 

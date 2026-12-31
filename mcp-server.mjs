@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { LensBackgroundRunManager } from "./lib/background-runs.mjs";
 import readline from "node:readline";
 import { LensStore } from "./lib/lens-store.mjs";
 import { BrowserManager } from "./lib/browser-manager.mjs";
@@ -7,17 +12,28 @@ import { SELECTORS, SELECTORS_VERSION, buildSelectorDoctorExpr } from "./lib/sel
 import { CdpClient } from "./lib/cdp-client.mjs";
 import { discoverGeminiWebTools } from "./lib/gemini-tools.mjs";
 
+const fallbackManifest = { version: "1.2.0" };
+const PLUGIN_VERSION = (() => {
+  try {
+    const manifest = path.join(path.dirname(fileURLToPath(import.meta.url)), "plugin.json");
+    const { version } = JSON.parse(fs.readFileSync(manifest, "utf8"));
+    if (typeof version === "string" && version.trim()) return version.trim();
+  } catch { /* 允许在缺少插件清单时独立启动 */ }
+  return fallbackManifest.version;
+})();
 const PROTOCOL_VERSION = "2024-11-05";
 const store = new LensStore();
 store.ensureInitialized();
 const browser = new BrowserManager(store);
 const driver = new GeminiDriver(store, browser);
 
+const bgRuns = new LensBackgroundRunManager({ pendingFile: store.bgPendingPath });
+
 const TOOLS = [
   {
     name: "lens_ask",
     description:
-      "调用苍蓝星瞳（默认任务档位 Neon，同级高智能分析副脑）：向 Gemini 网页端派发深度分析、架构决策、方案推荐/执行方向建议、联网调研、Google 搜索、制作图片（Imagen）、制作视频（Veo）、制作音乐（Lyria）、Canvas、Deep Research、学习辅导，或静默上传本机代码/文档/PDF/图片审阅并回收完整 Markdown 结论。生成的图片/视频/音频会自动下载落盘（可通过 saveMediaDir 指定目录，downloadMedia=false 关闭），Canvas 面板内容随结果一并返回。支持单账号下同时并发开多个独立会话标签页互不干扰，也可指定账号槽位或传 chatUrl 续聊。",
+      "始终以非阻塞后台模式毫秒级启动并返回 runId，可同轮并发多单，不阻塞主脑同时推进其他工作，规避 3 分钟 MCP 超时。随后用 lens_wait 增量回收结果或用 lens_cancel 主动中止。调用苍蓝星瞳（默认任务档位 Neon，同级高智能分析副脑）：向 Gemini 网页端派发深度分析、架构决策、方案推荐/执行方向建议、联网调研、Google 搜索、制作图片（Imagen）、制作视频（Veo）、制作音乐（Lyria）、Canvas、Deep Research、学习辅导，或静默上传本机代码/文档/PDF/图片审阅并回收完整 Markdown 结论。生成的图片/视频/音频会自动下载落盘（可通过 saveMediaDir 指定目录，downloadMedia=false 关闭），Canvas 面板内容随结果一并返回。支持单账号下同时并发开多个独立会话标签页互不干扰，也可指定账号槽位或传 chatUrl 续聊。",
     inputSchema: {
       type: "object",
       properties: {
@@ -75,10 +91,76 @@ const TOOLS = [
         },
         timeoutSec: {
           type: "number",
-          description: "可选：等待超时秒数（默认 180 秒；image 默认至少 240 秒，video/music 至少 360 秒，deep_research 默认 600 秒）"
+          description: "可选：后台单次生成超时秒数（留空或传 0 表示使用默认后台超时：常规 180 秒、image 至少 240 秒、video/music 至少 360 秒、deep_research 600 秒；不同于 lens_wait 的 timeoutSec=0 立即查快照）"
         }
       },
       required: ["prompt"]
+    }
+  },
+  {
+    name: "lens_batch_ask",
+    description:
+      "始终以非阻塞后台模式毫秒级启动并返回 runIds，可同轮并发多单，不阻塞主脑同时推进其他工作，规避 3 分钟 MCP 超时。随后用 lens_wait 增量回收结果或用 lens_cancel 主动中止。并行多会话派发高智能分析/调研任务（默认在当前激活的单账号下开启多个独立后台标签页真并行，无需多账号，用完自动关闭临时标签页）：最多一次并发 6 条独立提问，默认均采用任务档位 Neon。每条任务均支持 mode（画图/视频/音乐/Canvas/Deep Research/Google 搜索/学习辅导）、tool（自定义网页工具）、saveMediaDir 与 downloadMedia（自动下载媒体落盘）。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        tasks: {
+          type: "array",
+          description: "待并行执行的任务数组（最多 6 条）",
+          items: {
+            type: "object",
+            properties: {
+              prompt: { type: "string", description: "提问或深度分析指令" },
+              account: { type: "string", description: "可选：指定账号槽位；留空默认在当前激活账号的独立标签页中并行执行" },
+              chatUrl: { type: "string", description: "可选：继续某条已有 Gemini 对话链接" },
+              chatTitle: { type: "string", description: "可选：网页端已有历史会话的标题或关键词（如『蓝汐审查』『苍蓝星瞳』），自动在云端历史会话中定位该专属会话并续聊；与 chatUrl 二选一" },
+              files: { type: "array", items: { type: "string" }, description: "可选：本机文件绝对路径数组" },
+              mode: { type: "string", enum: ["default", "image", "video", "music", "canvas", "deep_research", "google_search", "guided_learning"], description: "可选：工具模式，见 lens_ask" },
+              tool: { type: "string", description: "可选：任意自定义网页工具名" },
+              saveMediaDir: { type: "string", description: "可选：该任务生成媒体的保存目录" },
+              downloadMedia: { type: "boolean", description: "可选：是否自动下载生成媒体，默认 true" },
+              workMode: { type: "string", enum: ["task", "chat"], description: "可选：task（任务）或 chat（对话）" },
+              modelHint: { type: "string", description: "可选：模型档位（Neon / Hydrogen / Carbon[仅 Ultra]）；留空默认 Neon" },
+              thinkingLevel: { type: "string", enum: ["低", "中", "高"], description: "可选：仅 chat 模式有效" },
+              timeoutSec: { type: "number", description: "可选：单任务超时秒数" }
+            },
+            required: ["prompt"]
+          }
+        },
+        multiAccount: {
+          type: "boolean",
+          description: "可选：是否按多个就绪账号槽位轮询分发；默认 false（优先单账号多标签页并行，省内存不额外开浏览器）"
+        }
+      },
+      required: ["tasks"]
+    }
+  },
+  {
+    name: "lens_wait",
+    description: "等待并增量回收一个或多个后台星瞳任务的结果。超时不报错，返回已完成结果与仍在运行的任务进度。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        runIds: { type: "array", items: { type: "string" }, minItems: 1 },
+        mode: { type: "string", enum: ["all", "any"], default: "all", description: "等待全部完成或任一完成" },
+        timeoutSec: { type: "number", minimum: 0, maximum: 120, default: 30, description: "最长等待秒数，0 表示立即查询" },
+        includeSteps: { type: "boolean", default: false, description: "是否附带执行步骤日志" }
+      },
+      required: ["runIds"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "lens_cancel",
+    description: "主动中止后台星瞳任务：实时中断等待、尝试停止网页生成、关闭临时标签页并释放并发槽位。对已完成任务则清理未收割提醒。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        runIds: { type: "array", items: { type: "string" }, description: "要中止或清理的任务 ID，未指定时需传 cancelAll: true" },
+        cancelAll: { type: "boolean", default: false, description: "中止全部运行中任务并清理全部未收割提醒" },
+        reason: { type: "string", description: "中止原因" }
+      },
+      additionalProperties: false
     }
   },
   {
@@ -166,6 +248,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
+        runId: { type: "string", description: "直接读取指定任务的完整磁盘运行记录" },
         limit: {
           type: "number",
           description: "返回条数，默认 15，最多 120"
@@ -189,44 +272,6 @@ const TOOLS = [
         }
       }
     }
-  },
-  {
-    name: "lens_batch_ask",
-    description:
-      "并行多会话派发高智能分析/调研任务（默认在当前激活的单账号下开启多个独立后台标签页真并行，无需多账号，用完自动关闭临时标签页）：最多一次并发 6 条独立提问，默认均采用任务档位 Neon。每条任务均支持 mode（画图/视频/音乐/Canvas/Deep Research/Google 搜索/学习辅导）、tool（自定义网页工具）、saveMediaDir 与 downloadMedia（自动下载媒体落盘）。",
-    inputSchema: {
-      type: "object",
-      properties: {
-        tasks: {
-          type: "array",
-          description: "待并行执行的任务数组（最多 6 条）",
-          items: {
-            type: "object",
-            properties: {
-              prompt: { type: "string", description: "提问或深度分析指令" },
-              account: { type: "string", description: "可选：指定账号槽位；留空默认在当前激活账号的独立标签页中并行执行" },
-              chatUrl: { type: "string", description: "可选：继续某条已有 Gemini 对话链接" },
-              chatTitle: { type: "string", description: "可选：网页端已有历史会话的标题或关键词（如『蓝汐审查』『苍蓝星瞳』），自动在云端历史会话中定位该专属会话并续聊；与 chatUrl 二选一" },
-              files: { type: "array", items: { type: "string" }, description: "可选：本机文件绝对路径数组" },
-              mode: { type: "string", enum: ["default", "image", "video", "music", "canvas", "deep_research", "google_search", "guided_learning"], description: "可选：工具模式，见 lens_ask" },
-              tool: { type: "string", description: "可选：任意自定义网页工具名" },
-              saveMediaDir: { type: "string", description: "可选：该任务生成媒体的保存目录" },
-              downloadMedia: { type: "boolean", description: "可选：是否自动下载生成媒体，默认 true" },
-              workMode: { type: "string", enum: ["task", "chat"], description: "可选：task（任务）或 chat（对话）" },
-              modelHint: { type: "string", description: "可选：模型档位（Neon / Hydrogen / Carbon[仅 Ultra]）；留空默认 Neon" },
-              thinkingLevel: { type: "string", enum: ["低", "中", "高"], description: "可选：仅 chat 模式有效" },
-              timeoutSec: { type: "number", description: "可选：单任务超时秒数" }
-            },
-            required: ["prompt"]
-          }
-        },
-        multiAccount: {
-          type: "boolean",
-          description: "可选：是否按多个就绪账号槽位轮询分发；默认 false（优先单账号多标签页并行，省内存不额外开浏览器）"
-        }
-      },
-      required: ["tasks"]
-    }
   }
 ];
 
@@ -240,10 +285,30 @@ function okResult(payload) {
   };
 }
 
+function backgroundResult(payload) {
+  const uncollectedCompletedRuns = bgRuns.listUncollected();
+  return okResult(uncollectedCompletedRuns.length ? { ...payload, uncollectedCompletedRuns } : payload);
+}
+
+function newRunId() {
+  return `run_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+}
+
+function runSummary(validated, params) {
+  return {
+    accountId: validated.acc.id,
+    accountLabel: validated.acc.label,
+    mode: params.mode,
+    workMode: validated.effWorkMode,
+    modelRequested: validated.effModelHint || "auto",
+    promptPreview: validated.cleanPrompt.slice(0, 200)
+  };
+}
+
 async function handleToolCall(name, args = {}) {
   switch (name) {
     case "lens_ask": {
-      const res = await driver.ask({
+      const askParams = {
         prompt: args.prompt,
         files: args.files || [],
         account: args.account || "",
@@ -257,9 +322,65 @@ async function handleToolCall(name, args = {}) {
         modelHint: args.modelHint || "",
         thinkingLevel: args.thinkingLevel || "",
         timeoutSec: args.timeoutSec || 0
+      };
+      const validated = driver.validateAskRequest(askParams);
+      if (validated.earlyResult) return backgroundResult(validated.earlyResult);
+      const runId = newRunId();
+      const summary = runSummary(validated, askParams);
+      bgRuns.register({
+        runId, kind: "ask", store,
+        meta: { ...summary, filesCount: validated.resolvedFiles.length },
+        runner: ({ signal }) => driver.ask({ ...askParams, runId, signal, source: "mcp" })
       });
-      return okResult(res);
+      return backgroundResult({
+        ok: true, background: true, runId, status: "running", ...summary,
+        activeBackgroundCount: bgRuns.getActiveCount(),
+        hint: "苍蓝星瞳任务已在后台非阻塞启动，你可立即继续处理其他工作或并发派发更多任务；随后用 lens_wait(runIds: [runId]) 回收结论，或用 lens_cancel 主动中止；长任务也可挂起 scripts/watch-runs.mjs 零延迟唤醒。"
+      });
     }
+    case "lens_batch_ask": {
+      const batch = driver.prepareBatchTasks(args.tasks || [], { multiAccount: Boolean(args.multiAccount) });
+      if (!batch.ok) return backgroundResult(batch);
+      const startedRunIds = [];
+      const tasksSummary = [];
+      for (const item of batch.tasks) {
+        const { index } = item;
+        try {
+          const validated = driver.validateAskRequest(item.params);
+          if (validated.earlyResult) {
+            tasksSummary.push({ index, ok: false, earlyResult: validated.earlyResult });
+            continue;
+          }
+          const runId = newRunId();
+          const summary = runSummary(validated, item.params);
+          bgRuns.register({
+            runId, batchId: batch.batchId, kind: "batch_item", store,
+            meta: { ...summary, filesCount: validated.resolvedFiles.length },
+            runner: ({ signal }) => driver.ask({
+              ...item.params, runId, signal, initialDelayMs: item.staggerMs, source: "mcp-batch"
+            })
+          });
+          startedRunIds.push(runId);
+          tasksSummary.push({ index, ok: true, runId, status: "running", ...summary });
+        } catch (err) {
+          tasksSummary.push({ index, ok: false, error: err?.message || String(err) });
+        }
+      }
+      return backgroundResult({
+        ok: startedRunIds.length > 0, background: true, batchId: batch.batchId,
+        total: batch.tasks.length, startedCount: startedRunIds.length,
+        failedStartCount: batch.tasks.length - startedRunIds.length,
+        runIds: startedRunIds, tasks: tasksSummary,
+        activeBackgroundCount: bgRuns.getActiveCount(),
+        hint: startedRunIds.length
+          ? "可继续其他工作或并发派单。用 lens_wait({ runIds, mode: 'any' }) 增量回收结果，或用 lens_cancel 中止任务。"
+          : "没有任务启动，请检查 tasks 中的失败原因。"
+      });
+    }
+    case "lens_wait":
+      return okResult(await bgRuns.wait(store, args));
+    case "lens_cancel":
+      return okResult(await bgRuns.cancel(store, args));
     case "lens_list_chats": {
       const res = await driver.listWebChats({ account: args.account || "", query: args.query || "", limit: args.limit || 80, scrollAll: args.scrollAll !== false });
       return okResult(res);
@@ -316,7 +437,7 @@ async function handleToolCall(name, args = {}) {
       const action = args.action || "list";
       if (action === "switch") {
         const acc = store.setActiveAccount(args.account);
-        return okResult({ ok: true, activeAccountId: acc.id, account: acc });
+        return backgroundResult({ ok: true, activeAccountId: acc.id, account: acc });
       }
       if (action === "add") {
         const acc = store.addAccount({
@@ -328,14 +449,14 @@ async function handleToolCall(name, args = {}) {
         if (args.openLogin === true) {
           try {
             const login = await browser.openLoginWindow(acc.id);
-            return okResult({ ok: true, added: acc, login });
+            return backgroundResult({ ok: true, added: acc, login });
           } catch (err) {
             await browser.stopAccount(acc.id).catch(() => {});
             store.removeAccount(acc.id, { deleteProfile: true, allowEmpty: true });
             throw err;
           }
         }
-        return okResult({
+        return backgroundResult({
           ok: true,
           added: acc,
           hint: "已创建独立 Profile 目录，请调用 lens_open_login 或在苍蓝星瞳侧栏点击「打开登录窗」完成首次登录。"
@@ -345,7 +466,7 @@ async function handleToolCall(name, args = {}) {
         const info = await driver.inspectAccount(args.account || "", {
           autoLaunch: Boolean(args.autoLaunch)
         });
-        return okResult({ ok: true, ...info });
+        return backgroundResult({ ok: true, ...info });
       }
       const cfg = store.getConfig();
       const accounts = [];
@@ -357,10 +478,11 @@ async function handleToolCall(name, args = {}) {
           browserRunning: probe.alive
         });
       }
-      return okResult({
+      return backgroundResult({
         ok: true,
         activeAccountId: cfg.activeAccountId,
         accounts,
+        activeBackgroundRuns: bgRuns.listActive(),
         dataDir: store.dataDir
       });
     }
@@ -371,6 +493,11 @@ async function handleToolCall(name, args = {}) {
       return okResult(res);
     }
     case "lens_history": {
+      if (args.runId !== undefined) {
+        const record = store.getRunRecord(args.runId);
+        if (!record) throw new Error(`未找到运行记录: ${args.runId}`);
+        return okResult(record);
+      }
       const items = store.getHistory(args.limit || 15);
       const list = args.includeAnswer
         ? items
@@ -386,12 +513,6 @@ async function handleToolCall(name, args = {}) {
       }
       const stopped = await browser.stopAll();
       return okResult({ ok: true, stopped });
-    }
-    case "lens_batch_ask": {
-      const res = await driver.batchAsk(args.tasks || [], {
-        multiAccount: Boolean(args.multiAccount)
-      });
-      return okResult(res);
     }
     default:
       throw new Error(`Unknown tool: ${name}`);
@@ -411,7 +532,7 @@ async function handleMessage(msg) {
           result: {
             protocolVersion: params?.protocolVersion || PROTOCOL_VERSION,
             capabilities: { tools: {} },
-            serverInfo: { name: "azure-lens", version: "1.1.5" }
+            serverInfo: { name: "azure-lens", version: PLUGIN_VERSION }
           }
         });
         return;
