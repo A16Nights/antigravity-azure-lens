@@ -209,6 +209,10 @@ async function buildFullState() {
     dataDir: store.dataDir,
     config: cfg,
     accounts,
+    guestAccount: await browser.probeCdp(cfg.guestAccount.port).then(probe => ({
+      ...cfg.guestAccount, isGuest: true, isActive: cfg.activeAccountId === "guest",
+      browserRunning: probe.alive, browser: probe.browser || "", profileDir: store.getProfileDir("guest")
+    })),
     browsers: detectInstalledBrowsers(),
     activeRuns: store.getActiveRuns(),
     riskCooldowns: driver.listRiskCooldowns(),

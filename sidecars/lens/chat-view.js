@@ -344,6 +344,17 @@
     if (!d) return;
     const authBanner = $("chatAuthBanner");
     const authText = $("chatAuthText");
+    let guestBtn = $("btnChatGuest");
+    if (!guestBtn) {
+      guestBtn = document.createElement("button");
+      guestBtn.id = "btnChatGuest";
+      guestBtn.className = "btn btn-sm";
+      guestBtn.type = "button";
+      guestBtn.textContent = "改用未登录访客";
+      guestBtn.onclick = () => window.AzureLensChat.openAccount("guest");
+      authBanner.append(guestBtn);
+    }
+    guestBtn.hidden = d.status !== "login_required" || currentAccount === "guest";
 
     if (d.detectedModel) {
       currentModelName = d.detectedModel;

@@ -7,6 +7,39 @@ import path from "node:path";
 import { TOOL_MODE_SPECS, normalizeToolMode } from "../lib/gemini-tools.mjs";
 import { EXTRACT_MEDIA_AND_CANVAS_JS, isTrustedGoogleMediaUrl, guessExt, downloadMediaAssets } from "../lib/media-extractor.mjs";
 import { filterHiddenConversations } from "../lib/gemini-chats.mjs";
+import { LensStore as GuestTestStore, isInvalidAccountDisplayName } from "../lib/lens-store.mjs";
+import { accountPageState } from "../lib/gemini-driver.mjs";
+
+test("访客页不结束普通账号登录监听，历史登录按钮脏名自动清洗", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lens-name-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const store = new GuestTestStore(dir);
+  const cfg = store.ensureInitialized();
+  for (const name of ["登录", "Sign in", "Google 账号"]) assert.equal(isInvalidAccountDisplayName(name), true);
+  Object.assign(cfg.accounts[0], { label: "登录", accountDisplayName: "登录", pendingLogin: true });
+  store.saveConfig(cfg);
+  const slot = store.updateAccount("slot-1", { accountDisplayName: "登录" });
+  assert.equal(slot.accountDisplayName, "");
+  assert.equal(slot.label, "登录中的新账号");
+  assert.equal(accountPageState({ status: "guest" }, slot).status, "login_required");
+  assert.equal(accountPageState({ status: "ready", hasLoggedInIdentity: false }, slot).status, "loading");
+});
+
+test("独立访客通道不增加 Google 槽位且默认选择和代理可持久化", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lens-guest-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const store = new GuestTestStore(dir);
+  assert.equal(store.ensureInitialized().accounts.length, 1);
+  assert.equal(store.resolveAccount("guest").port, 19219);
+  store.setActiveAccount("guest");
+  const proxy = "http://127.0.0.1:8080";
+  store.updateAccount("guest", { proxy });
+  const saved = new GuestTestStore(dir);
+  assert.equal(saved.getConfig().accounts.length, 1);
+  assert.equal(saved.resolveAccount().id, "guest");
+  assert.equal(saved.resolveAccount("访客").proxy, proxy);
+  assert.equal(accountPageState({ status: "guest" }, saved.resolveAccount()).guestMode, true);
+});
 
 test("P0: EXTRACT_MEDIA_AND_CANVAS_JS 中 audios 声明先于 a[download] 使用（无 TDZ）", () => {
   const decl = EXTRACT_MEDIA_AND_CANVAS_JS.indexOf("const audios = []");
@@ -145,7 +178,7 @@ test("P1: listWebChats 过滤 hiddenChatKeywords 后 total 不含隐藏会话数
   assert.ok(block.includes("getRiskCooldown") && block.includes("_withLaunchLock") && block.includes("_applyStealth") && block.includes("markRiskCooldown"), "应接入反风控与启动锁");
 });
 
-test("P1: index.html 为 UTF-8 无 BOM 且包含云端隐私控件与 v1.1.4", () => {
+test("P1: index.html 为 UTF-8 无 BOM 且包含云端隐私控件与 v1.1.5", () => {
   const buf = fs.readFileSync(new URL("../sidecars/lens/index.html", import.meta.url));
   assert.equal(buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf, false, "不应包含 UTF-8 BOM");
   const html = buf.toString("utf8");
@@ -155,7 +188,8 @@ test("P1: index.html 为 UTF-8 无 BOM 且包含云端隐私控件与 v1.1.4", (
   assert.ok(html.includes("hiddenKeywordsPreview"), "应包含 hiddenKeywordsPreview 预览容器");
   assert.ok(html.includes("+ 添加账号"));
   assert.ok(html.includes("btnAddProxyToggle"));
-  assert.ok(html.includes("v1.1.4"), "版本号应更新为 v1.1.4");
+  assert.ok(html.includes('id="guestAccountCard"'));
+  assert.ok(html.includes("v1.1.5"), "版本号应更新为 v1.1.5");
   assert.equal(html.includes("\uFFFD"), false, "不应包含乱码替换符 U+FFFD");
 });
 
@@ -187,6 +221,7 @@ test("P1: POST /api/accounts/add-and-login 打开登录窗失败时自动回滚�
   // 构造已有一个已登录主号的完整配置，并指定被安全校验拦截的非法扩展名 browserPath，确保走新建分支且 openLoginWindow 同步抛错不拉起真实浏览器
   fs.writeFileSync(cfgPath, JSON.stringify({
     version: 1,
+    basePort: 29990,
     activeAccountId: "slot-1",
     browserPath: path.join(dataDir, "invalid-browser.bat"),
     accounts: [{
@@ -299,6 +334,19 @@ test("P1: Sidecar POST /api/settings 可持久化云端隐私配置并读回", a
     });
     const strJson = await strPost.json();
     assert.deepEqual(strJson.config.hiddenChatKeywords, ["银行", "密码", "隐私"], "应支持逗号/换行分隔字符串");
+
+    // 同步验证独立访客卡片状态与切换激活接口
+    assert.equal(readBack.guestAccount?.id, "guest", "/api/state 应返回独立 guestAccount");
+    assert.equal(readBack.guestAccount?.isGuest, true);
+    const actGuest = await fetch(`${base}/api/accounts/activate`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: "guest" })
+    });
+    assert.equal(actGuest.status, 200);
+    const actJson = await actGuest.json();
+    assert.equal(actJson.state?.config?.activeAccountId, "guest");
+    assert.equal(actJson.state?.guestAccount?.isActive, true);
   } finally {
     child.kill();
     await new Promise((r) => setTimeout(r, 300));

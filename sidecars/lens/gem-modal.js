@@ -453,9 +453,10 @@ window.GemModal = (() => {
     body.innerHTML = `
       <div class="gm-m-list">
         ${list.map((a) => `
+          ${a.isGuest ? '<hr style="width:100%;border:0;border-top:1px solid rgba(56,189,248,.3)">' : ''}
           <button type="button" class="gm-m-setting-row clickable ${a.id === cur ? "active" : ""}" data-mact-pick-acc="${esc(a.id)}">
             <div>
-              <strong>${esc(a.label)}</strong>
+              <strong>${esc(a.label)}${a.isGuest ? ' · 免费基础版' : ''}</strong>
               <div class="gm-m-muted">${esc(a.detectedEmail || a.note || a.id)}</div>
             </div>
             ${a.id === cur ? I.get("check") : ""}
@@ -479,7 +480,7 @@ window.GemModal = (() => {
       if (window.__lensAddAndLogin) return window.__lensAddAndLogin();
       try {
         const r = await apiFn("/api/accounts/add-and-login", { method: "POST", body: {} });
-        window.AzureLensChat?.syncAccounts?.(r.state.accounts);
+        window.AzureLensChat?.syncAccounts?.([...r.state.accounts, r.state.guestAccount].filter(Boolean));
         toastFn?.("已打开登录窗，请登录 Google 账号");
       } catch (err) { toastFn?.(err.message); }
       return;

@@ -52,10 +52,10 @@
           renderAll();
         }
         const st = r?.info?.status || "";
-        if (st === "ready") {
+        if (st === "ready" && r.info.hasLoggedInIdentity) {
           stopAutoLoginWatch(accountId);
           const acc = (state?.accounts || []).find((a) => a.id === accountId);
-          window.AzureLensChat?.syncAccounts?.(state.accounts);
+          window.AzureLensChat?.syncAccounts?.([...state.accounts, state.guestAccount].filter(Boolean));
           showToast(isNew ? `已添加并登录「${acc?.label || accountId}」` : `已自动检测到「${acc?.label || accountId}」登录成功`);
           return;
         }
@@ -66,9 +66,9 @@
             try {
               const fin = await api("/api/accounts/inspect", { method: "POST", body: { id: accountId, autoLaunch: true } });
               if (fin?.state) { state = fin.state; renderAll(); }
-              if (fin?.info?.status === "ready") {
+              if (fin?.info?.status === "ready" && fin.info.hasLoggedInIdentity) {
                 const acc = (state?.accounts || []).find((a) => a.id === accountId);
-                window.AzureLensChat?.syncAccounts?.(state.accounts);
+                window.AzureLensChat?.syncAccounts?.([...state.accounts, state.guestAccount].filter(Boolean));
                 showToast(isNew ? `已添加并登录「${acc?.label || accountId}」` : `已自动检测到「${acc?.label || accountId}」登录成功`);
                 return;
               }
@@ -261,11 +261,13 @@
         : `${list.length} 账号`;
     }
 
-    sel.innerHTML = list
+    const channels = [...list, state.guestAccount].filter(Boolean);
+    renderGuestCard();
+    sel.innerHTML = channels
       .map((a) => `<option value="${esc(a.id)}" ${a.isActive ? "selected" : ""}>${esc(a.label)}${a.detectedEmail ? ` (${esc(a.detectedEmail)})` : ""}</option>`)
       .join("");
 
-    window.AzureLensChat?.syncAccounts(list);
+    window.AzureLensChat?.syncAccounts(channels);
 
     if (!list.length) {
       box.innerHTML = '<p class="muted">暂无账号，点击右上角「+ 添加账号」直接登录</p>';
@@ -720,7 +722,19 @@
     });
   });
 
-  $("accountsList").addEventListener("click", async (ev) => {
+  function renderGuestCard() {
+    const a = state.guestAccount;
+    if (!a) return;
+    const button = (act, label) => `<button type="button" class="btn btn-sm ${act === 'open-chat' ? 'primary' : ''}" data-act="${act}" data-id="guest">${label}</button>`;
+    $("guestAccountCard").innerHTML = `<div class="slot-card guest-slot-card ${a.isActive ? 'active-slot' : ''}">
+      <div class="slot-top"><strong>未登录（免登访客）</strong><span class="pill">${a.browserRunning && a.lastStatus === 'ready' ? '访客在线' : '免登可用'}</span>${a.isActive ? '<span class="pill active">当前默认</span>' : ''}</div>
+      <div class="slot-meta">模型：${esc(a.detectedModel || '免费基础版')} · 独立代理：${esc(a.proxy || '继承全局')} · CDP:${a.port}</div>
+      <p class="muted">支持：基础文字问答与简单联网查询 · 不支持：Neon 档位、文件上传、画图/视频/Canvas 与云端历史</p>
+      <div class="slot-actions">${button('open-chat','✨ 访客对话')}${a.isActive ? '' : button('activate','设为默认')}${button('inspect','检测状态')}${button('edit','🌐 独立代理')}${a.browserRunning ? button('stop','休眠关闭') : ''}</div>
+      ${editingAccountId === 'guest' ? `<div class="slot-edit-form"><input id="editProxy_guest" aria-label="访客独立代理" placeholder="留空继承全局代理" value="${esc(a.proxy)}">${button('save-edit','保存修改')}${button('cancel-edit','取消')}</div>` : ''}</div>`;
+  }
+
+  $("tab-accounts").addEventListener("click", async (ev) => {
     const btn = ev.target.closest("button[data-act]");
     if (!btn) return;
     const act = btn.dataset.act;
@@ -747,7 +761,7 @@
         const label = $(`editLabel_${id}`)?.value.trim() || "";
         const note = $(`editNote_${id}`)?.value.trim() ?? "";
         const proxy = $(`editProxy_${id}`)?.value.trim() ?? "";
-        const r = await api("/api/accounts/update", { method: "POST", body: { id, label, note, proxy } });
+        const r = await api("/api/accounts/update", { method: "POST", body: id === "guest" ? { id, proxy } : { id, label, note, proxy } });
         state = r.state;
         editingAccountId = "";
         renderAll();
